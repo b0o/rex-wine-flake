@@ -6,38 +6,65 @@ name: update
 # Optional: REX_WINE_PR_TOKEN, a token that may open pull requests; GitHub
 # doesn't run the ci workflow on pull requests opened with the default token,
 # so this job builds the update itself before opening one.
+#
+# Actions are pinned by commit; the comment names the release.
 
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: update
   cancel-in-progress: false
 
 jobs:
-  app:
+  # Not named "app": that's a required check on pull requests (ci.yml).
+  update:
     runs-on: ubuntu-latest
-    env:
-      REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
-      REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - id: update
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - id: check
+        env:
+          REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+        run: nix run .#update -- --check
+      # Skip the download and build when the open update pull request
+      # already pins that build.
+      - if: steps.check.outputs.newer
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.check.outputs.newer }}
+          REPO: ${{ github.repository }}
+        run: |
+          pending=$(gh api "repos/$REPO/contents/pkgs/rex-wine-app/sources.json?ref=update/rex-wine-app" \
+            --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r .build 2>/dev/null || true)
+          if [ "$pending" = "$NEWER" ]; then
+            echo "The open update pull request already pins build $NEWER."
+          else
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          fi
+      - if: steps.pending.outputs.run
+        id: update
+        env:
+          REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+          REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
+        # Also adds the new build to the Nix store.
         run: nix run .#update
       - if: steps.update.outputs.build
         name: Build the new build
-        run: |
-          nix run .#update -- --fetch
-          nix build -L --no-link .#rex-wine
+        run: nix build -L --no-link .#rex-wine
       - if: steps.update.outputs.build
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
           token: ${{ secrets.REX_WINE_PR_TOKEN || github.token }}
           branch: update/rex-wine-app
@@ -48,10 +75,10 @@ jobs:
             Pins Rex for Windows build ${{ steps.update.outputs.build }} (version ${{ steps.update.outputs.version }}).
 
             - Needs Rex server **${{ steps.update.outputs.server }}** or newer.
-            - Size and Ed25519 signature checked against the update feed; the `normaliz.dll` proxy's imports are still there.
+            - Size and Ed25519 signature checked against the update feed; the `normaliz.dll` proxy's imports are still there; the feed address inside the app is unchanged.
             - Built with `nix build .#rex-wine` in this run.
 
             What changed: [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows).
 
-            After merging, users run `fetch-app` again with a download of this build.
+            After merging, users run `fetch-app` again (without arguments if they've saved the feed).
           add-paths: pkgs/rex-wine-app/sources.json
