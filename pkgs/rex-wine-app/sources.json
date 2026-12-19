@@ -1,14 +1,24 @@
 {
   "channel": "preview",
-  "build": 879,
+  "build": 893,
   "version": "0.1.1",
-  "server": "1.0.2-preview.3",
-  "hash": "sha256-2lOiRdcAqSIComlgh8Pz+Jisph9HSZNUpUjXBgCYg2s=",
-  "signature": "lK+O6zucspwsIq9ngeursTfSM8lyefLwI17c4rQvEaYDU/sChi0il1jNQqbVZMl6MOdavvimSpyLmVeWHwjfDA==",
-  "feedTag": "271217ca75ce4c4fc28213f610ab47384dbcbdfe2448bcc1cd2ae6d2eac634ef",
-  "fullVersion": "0.1.1-preview.59",
-  "released": "2026-12-18T20:46:17Z",
+  "server": "1.1.0-preview.1",
+  "hash": "sha256-k0eb2DQZJQvJh/BK0pXrHI0n6wRL8590W/tWe9/ITA0=",
+  "signature": "PLRiWLJzPvZZhYq6pPb0iUPLADC76ZOHRVOsoW12E7v2qItgRGNpbYPGozGd3Vi7KLAmlGWtcgM7J8YK2EKlAQ==",
+  "feedTag": "c52c5057ac1f930ec7493312ddf79bb72f3ec9190fe39b719b22baca9bc0d037",
+  "fullVersion": "0.1.1-preview.60",
+  "released": "2026-12-19T14:08:02Z",
   "history": [
+    {
+      "build": 879,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-2lOiRdcAqSIComlgh8Pz+Jisph9HSZNUpUjXBgCYg2s=",
+      "signature": "lK+O6zucspwsIq9ngeursTfSM8lyefLwI17c4rQvEaYDU/sChi0il1jNQqbVZMl6MOdavvimSpyLmVeWHwjfDA==",
+      "feedTag": "271217ca75ce4c4fc28213f610ab47384dbcbdfe2448bcc1cd2ae6d2eac634ef",
+      "fullVersion": "0.1.1-preview.59",
+      "released": "2026-12-18T20:46:17Z"
+    },
     {
       "build": 822,
       "version": "0.1.1",
