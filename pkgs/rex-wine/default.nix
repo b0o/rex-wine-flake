@@ -32,6 +32,9 @@
   # WAYLAND_DISPLAY is set, otherwise X11 when DISPLAY is). REX_WINE_DRIVER
   # overrides it for one start.
   driver ? "auto",
+  # The directory for the Wine prefix, logs and state; null is
+  # $XDG_DATA_HOME/rex-wine.
+  dataDir ? null,
   # A directory outside the prefix to keep the app's own folder (config.ini and
   # the rest) in. The launcher links the prefix's folder to it on every start.
   appDir ? null,
@@ -139,7 +142,11 @@ let
     name = "rex-wine";
     runtimeInputs = [wine coreutils procps];
     text = ''
-      data=''${XDG_DATA_HOME:-$HOME/.local/share}/rex-wine
+      data=${
+        if dataDir != null
+        then lib.escapeShellArg dataDir
+        else "\${XDG_DATA_HOME:-$HOME/.local/share}/rex-wine"
+      }
       runtime=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
       socket=''${REX_WINE_SOCKET:-${
         if socket != null
@@ -349,6 +356,18 @@ let
     '';
   };
 
+  # Included at the top of ~/.ssh/config (by the Home Manager module, or by
+  # hand), so ssh started from Wine never shares connections.
+  sshConfig = writeText "rex-wine-ssh_config" ''
+    # For ssh:// hosts, Rex for Windows runs `ssh -N -L …` (the Linux ssh,
+    # through rex-wine's ssh.exe) and treats its exit as the tunnel failing.
+    # A shared connection makes that ssh hand the forward to the master and
+    # exit, so don't share connections for ssh started from Wine.
+    Match exec "test -n \"$WINEPREFIX\""
+      ControlMaster no
+      ControlPath none
+  '';
+
   desktopItem = makeDesktopItem {
     name = "rex-wine";
     desktopName = "Rex (Windows)";
@@ -366,7 +385,7 @@ in
     inherit (app) version;
     paths = [launcher app desktopItem];
     passthru = {
-      inherit app launcher wine configFlags;
+      inherit app launcher wine configFlags sshConfig;
       bridge = rex-bridge;
       normalizProxy = rex-normaliz-proxy;
       unixExec = rex-unix-exec;

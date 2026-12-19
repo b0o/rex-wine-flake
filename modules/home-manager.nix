@@ -33,16 +33,6 @@
         inherit (cfg.app) hash;
         version = cfg.app.version;
       };
-
-  wineSsh = pkgs.writeText "rex-wine-ssh_config" ''
-    # For ssh:// hosts, Rex for Windows runs `ssh -N -L …` (the Linux ssh,
-    # through rex-wine's ssh.exe) and treats its exit as the tunnel failing.
-    # A shared connection makes that ssh hand the forward to the master and
-    # exit, so don't share connections for ssh started from Wine.
-    Match exec "test -n \"$WINEPREFIX\""
-      ControlMaster no
-      ControlPath none
-  '';
 in {
   options.programs.rex-wine = {
     enable = lib.mkEnableOption "Rex for Windows under Wine, backed by the Linux Rex server";
@@ -236,10 +226,36 @@ in {
       type = types.bool;
       default = true;
       description = ''
-        With {option}`programs.ssh.enable`, include an ssh config block,
-        before all others, that turns off connection sharing (ControlMaster)
-        for ssh started from Wine. Shared connections make the app's SSH
-        tunnels to `ssh://` hosts exit at once.
+        With {option}`programs.ssh.enable`, include
+        {option}`programs.rex-wine.ssh.configFile`, before all other blocks,
+        in {option}`programs.ssh.includes`. It turns off connection sharing
+        (ControlMaster) for ssh started from Wine; shared connections make the
+        app's SSH tunnels to `ssh://` hosts exit at once. If you set
+        {option}`programs.ssh.includes` with `lib.mkForce`, this include is
+        dropped (with a warning): add `ssh.configFile` to your list yourself,
+        before any block that sets ControlMaster.
+      '';
+    };
+
+    ssh.configFile = mkOption {
+      type = types.str;
+      readOnly = true;
+      default = "${cfg.package.sshConfig}";
+      defaultText = literalExpression "config.programs.rex-wine.package.sshConfig";
+      description = ''
+        The ssh config file that
+        {option}`programs.rex-wine.ssh.disableMultiplexing` includes,
+        for adding to your own {option}`programs.ssh.includes`.
+      '';
+    };
+
+    dataDir = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = literalExpression ''"''${config.xdg.stateHome}/rex-wine"'';
+      description = ''
+        An absolute path for the Wine prefix, logs and state. null is
+        `$XDG_DATA_HOME/rex-wine`.
       '';
     };
   };
@@ -252,9 +268,23 @@ in {
       }
     ];
 
+    warnings =
+      lib.optional (
+        cfg.ssh.disableMultiplexing
+        && config.programs.ssh.enable
+        && !lib.elem cfg.ssh.configFile config.programs.ssh.includes
+      ) ''
+        programs.rex-wine.ssh.disableMultiplexing is on, but its ssh config
+        isn't in programs.ssh.includes: something overrode it, probably
+        lib.mkForce. ssh:// hosts fail with "exit status 0" when ssh shares
+        connections. Add config.programs.rex-wine.ssh.configFile to your
+        programs.ssh.includes, before any block that sets ControlMaster, or
+        set programs.rex-wine.ssh.disableMultiplexing = false.
+      '';
+
     programs.rex-wine.finalPackage = cfg.package.override {
       rex-wine-app = app;
-      inherit (cfg) driver settings appDir initialConfig windowsCommands defaultShell renderer hideMaximized bundledFonts wineDebug;
+      inherit (cfg) dataDir driver settings appDir initialConfig windowsCommands defaultShell renderer hideMaximized bundledFonts wineDebug;
       socket = cfg.serverSocket;
       palettes =
         lib.mapAttrs (_: p:
@@ -266,6 +296,6 @@ in {
 
     home.packages = [cfg.finalPackage];
 
-    programs.ssh.includes = lib.mkIf cfg.ssh.disableMultiplexing (lib.mkBefore ["${wineSsh}"]);
+    programs.ssh.includes = lib.mkIf cfg.ssh.disableMultiplexing (lib.mkBefore [cfg.ssh.configFile]);
   };
 }
