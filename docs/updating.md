@@ -51,7 +51,8 @@ Before merging,
 and never the pull request's checkout, that:
 
 - the pull request is from `update/rex-wine-app` in this repository, opened by
-  the repository's owner, against `main`, and isn't a draft;
+  the repository's owner, against `main`, isn't a draft, and is up to date
+  with `main`;
 - it changes only `sources.json` and the badge; `sources.json` has the
   expected keys and formats, the same channel, a newer build, a new hash, and
   a server and release date that aren't older; the badge matches it exactly;
@@ -59,9 +60,19 @@ and never the pull request's checkout, that:
 
 If any of that fails, it leaves the pull request for you. Then review the
 [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
-entries since the previous build and the minimum server before merging. A
-merge by the workflow's token doesn't start the `ci` workflow on `main`; that
-doesn't matter for builds, as the patched Wine doesn't change.
+entries since the previous build and the minimum server before merging.
+
+The ruleset only merges pull requests that are up to date with `main`, so CI
+has tested exactly what `main` becomes. If `main` moves on while an update
+pull request is open, `automerge` starts the `update` workflow, which rebuilds
+the pull request on top of `main` with `REX_WINE_PR_TOKEN` (pushes with the
+workflow's own token wouldn't start CI). That push dismisses Copilot's
+approval, Copilot reviews again, and CI runs again.
+
+GitHub doesn't start workflows for pushes made with a workflow's own token, so
+after merging, `automerge` starts the `ci` workflow on `main` itself, for
+`main`'s status and the CI badge. That run doesn't push to the binary cache,
+which build updates don't need, since the patched Wine doesn't change.
 
 Only the `ci` workflow's check job uses the public `rex-wine` Cachix cache.
 It pulls from it, and on pushes to `main` with the `CACHIX_AUTH_TOKEN` secret

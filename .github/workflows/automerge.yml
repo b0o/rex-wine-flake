@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # To start ci on the merged commit.
+      actions: write
       contents: write
       pull-requests: write
     steps:

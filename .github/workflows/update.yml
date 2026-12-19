@@ -39,18 +39,22 @@ jobs:
           REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
         run: nix run .#update -- --check
       # Skip the download and build when the open update pull request
-      # already pins that build.
+      # already pins that build and is up to date with main. If main has moved
+      # on, this run rebuilds the pull request on top of it: the ruleset only
+      # merges up-to-date pull requests.
       - if: steps.check.outputs.newer
         id: pending
         env:
           GH_TOKEN: ${{ github.token }}
           NEWER: ${{ steps.check.outputs.newer }}
           REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
           pending=$(gh api "repos/$REPO/contents/pkgs/rex-wine-app/sources.json?ref=update/rex-wine-app" \
             --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r .build 2>/dev/null || true)
-          if [ "$pending" = "$NEWER" ]; then
-            echo "The open update pull request already pins build $NEWER."
+          behind=$(gh api "repos/$REPO/compare/$BASE...update/rex-wine-app" --jq .behind_by 2>/dev/null || true)
+          if [ "$pending" = "$NEWER" ] && [ "$behind" = 0 ]; then
+            echo "The open update pull request already pins build $NEWER and is up to date."
           else
             echo "run=true" >>"$GITHUB_OUTPUT"
           fi

@@ -7,6 +7,8 @@ from the GitHub API and nothing from the pull request's checkout:
 
 - it was opened by the repository's owner (the update workflow's token),
   from this repository, against the default branch, and isn't a draft;
+- it's up to date with the default branch (if not, it starts the update
+  workflow, which rebuilds the pull request on top of it);
 - its title is the update workflow's, for the build it pins;
 - it changes only pkgs/rex-wine-app/sources.json and the README's badge,
   .github/badges/rex-wine-app.json; the new sources.json has the expected
@@ -17,7 +19,8 @@ from the GitHub API and nothing from the pull request's checkout:
 - Copilot approved its head commit, and no review requests changes.
 
 It merges with the head commit's SHA, so a push after the checks can't be
-merged unchecked. Anything else, it leaves the pull request for a person.
+merged unchecked, then starts the ci workflow on the merged commit. Anything
+else, it leaves the pull request for a person.
 
     GITHUB_TOKEN       the workflow's token
     GITHUB_REPOSITORY  owner/name
@@ -202,6 +205,27 @@ def main() -> None:
     if pr["draft"]:
         skip("it's a draft")
 
+    # The ruleset only merges pull requests that are up to date with the
+    # default branch. This token's pushes don't start CI, so the update
+    # workflow, which pushes with its own token, rebuilds the pull request.
+    compare = api("GET", f"/repos/{repo}/compare/{default_branch}...{head}")
+    if compare["behind_by"]:
+        running = [
+            run
+            for status in ("queued", "in_progress")
+            for run in api(
+                "GET", f"/repos/{repo}/actions/workflows/update.yml/runs?status={status}"
+            )["workflow_runs"]
+        ]
+        if not running:
+            api(
+                "POST",
+                f"/repos/{repo}/actions/workflows/update.yml/dispatches",
+                {"ref": default_branch},
+            )
+            skip(f"it's behind {default_branch}; started the update workflow to rebuild it")
+        skip(f"it's behind {default_branch}; the update workflow is rebuilding it")
+
     files = api("GET", f"/repos/{repo}/pulls/{number}/files?per_page=100")
     changed = {f["filename"]: f["status"] for f in files}
     if (
@@ -252,6 +276,14 @@ def main() -> None:
         {"merge_method": "squash", "sha": head, "commit_title": f"{title} (#{number})"},
     )
     print(f"merged #{number}: build {build}")
+    # GitHub doesn't start workflows for this token's pushes, so start ci on
+    # the merged commit, for the default branch's status and the CI badge.
+    api(
+        "POST",
+        f"/repos/{repo}/actions/workflows/ci.yml/dispatches",
+        {"ref": default_branch},
+    )
+    print(f"started ci on {default_branch}")
     try:
         api("DELETE", f"/repos/{repo}/git/refs/heads/{BRANCH}")
     except SystemExit:
