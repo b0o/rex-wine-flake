@@ -1,4 +1,4 @@
-# Rex Wine Flake
+# 🦎 Rex Wine Flake
 
 **Run the official Rex Windows client on Linux!**
 
