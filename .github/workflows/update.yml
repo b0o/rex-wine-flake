@@ -5,7 +5,8 @@ name: update
 # Secrets: REX_WINE_FEED_URL and REX_WINE_UPDATE_KEY (see docs/updating.md).
 # Optional: REX_WINE_PR_TOKEN, a token that may open pull requests; GitHub
 # doesn't run the ci workflow on pull requests opened with the default token,
-# so this job builds the update itself before opening one.
+# so this job builds the update itself before opening one. automerge.yml
+# merges the pull request once Copilot has approved it and CI has passed.
 #
 # Actions are pinned by commit; the comment names the release.
 

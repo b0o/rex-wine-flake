@@ -78,5 +78,7 @@ New Rex for Windows builds are pinned by the `update` workflow, which opens a
 pull request that changes only
 [`pkgs/rex-wine-app/sources.json`](pkgs/rex-wine-app/sources.json). Copilot
 reviews these following
-[`.github/instructions/rex-wine-app-update.instructions.md`](.github/instructions/rex-wine-app-update.instructions.md).
-To pin a build by hand, see [docs/updating.md](docs/updating.md).
+[`.github/instructions/rex-wine-app-update.instructions.md`](.github/instructions/rex-wine-app-update.instructions.md),
+and the `automerge` workflow merges them once Copilot has approved and CI has
+passed ([docs/updating.md](docs/updating.md#automatically)). To pin a build by
+hand, see [docs/updating.md](docs/updating.md).

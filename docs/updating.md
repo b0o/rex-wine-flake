@@ -28,9 +28,31 @@ The `update` workflow runs hourly. With the `REX_WINE_FEED_URL` and
 `REX_WINE_UPDATE_KEY` repository secrets it pins the newest build, builds it
 and opens a pull request; while that pull request already pins the newest
 build, runs do nothing. With `REX_WINE_PR_TOKEN`, the `ci` workflow builds the
-pull request too. Review the
+pull request too.
+
+Copilot reviews the pull request, following
+[the review instructions](../.github/instructions/rex-wine-app-update.instructions.md)
+(the `main` ruleset requests the review on every push). Copilot's approval
+counts toward the ruleset's one required approval only on pull requests that
+change nothing but `sources.json` (a repository setting under Copilot → Code
+review). Once Copilot has approved the head commit and the `check` and `app`
+jobs have passed, the `automerge` workflow squash-merges it. It runs after
+each review, after each `ci` run, and hourly, and it merges with its own
+token, so the ruleset still applies. Before merging,
+[`scripts/automerge.py`](../scripts/automerge.py) checks, from the GitHub API
+and never the pull request's checkout, that:
+
+- the pull request is from `update/rex-wine-app` in this repository, opened by
+  the repository's owner, against `main`, and isn't a draft;
+- it changes only `sources.json`, with the expected keys and formats, the same
+  channel, a newer build, a new hash and a server that isn't older;
+- its title names that build, and no review requests changes.
+
+If any of that fails, it leaves the pull request for you. Then review the
 [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
-entries since the previous build and the minimum server before merging.
+entries since the previous build and the minimum server before merging. A
+merge by the workflow's token doesn't start the `ci` workflow on `main`; that
+doesn't matter for builds, as the patched Wine doesn't change.
 
 Only the `ci` workflow's check job uses the public `rex-wine` Cachix cache.
 It pulls from it, and on pushes to `main` with the `CACHIX_AUTH_TOKEN` secret

@@ -1,0 +1,56 @@
+name: automerge
+
+# Merges the update workflow's pull request once Copilot has approved it and
+# CI has passed; scripts/automerge.py lists every condition. It merges with
+# this workflow's token, so the main branch's ruleset still applies.
+#
+# It never checks out or runs the pull request's code, and has no secrets.
+#
+# Actions are pinned by commit; the comment names the release.
+
+on:
+  pull_request_review:
+    types: [submitted]
+  # When CI finishes after Copilot's review. This runs the default branch's
+  # workflow and never the pull request's code.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [ci]
+    types: [completed]
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  automerge:
+    # Only for update pull requests from this repository.
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.pull_request.head.ref == 'update/rex-wine-app' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.head_branch == 'update/rex-wine-app' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # The script from the default branch, never from the pull request.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/automerge.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_AUTHOR: ${{ github.repository_owner }}
+        run: python3 scripts/automerge.py
