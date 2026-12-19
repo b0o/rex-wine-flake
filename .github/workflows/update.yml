@@ -1,0 +1,57 @@
+name: update
+
+# Pins the newest Rex for Windows build and opens a pull request for it.
+#
+# Secrets: REX_WINE_FEED_URL and REX_WINE_UPDATE_KEY (see docs/updating.md).
+# Optional: REX_WINE_PR_TOKEN, a token that may open pull requests; GitHub
+# doesn't run the ci workflow on pull requests opened with the default token,
+# so this job builds the update itself before opening one.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    env:
+      REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+      REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - id: update
+        run: nix run .#update
+      - if: steps.update.outputs.build
+        name: Build the new build
+        run: |
+          nix run .#update -- --fetch
+          nix build -L --no-link .#rex-wine
+      - if: steps.update.outputs.build
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.REX_WINE_PR_TOKEN || github.token }}
+          branch: update/rex-wine-app
+          delete-branch: true
+          commit-message: "chore(app): update to build ${{ steps.update.outputs.build }}"
+          title: "chore(app): update to build ${{ steps.update.outputs.build }}"
+          body: |
+            Pins Rex for Windows build ${{ steps.update.outputs.build }} (version ${{ steps.update.outputs.version }}).
+
+            - Needs Rex server **${{ steps.update.outputs.server }}** or newer.
+            - Size and Ed25519 signature checked against the update feed; the `normaliz.dll` proxy's imports are still there.
+            - Built with `nix build .#rex-wine` in this run.
+
+            What changed: [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows).
+
+            After merging, users run `fetch-app` again with a download of this build.
+          add-paths: pkgs/rex-wine-app/sources.json

@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      # Builds everything but the app itself (the launcher with a stand-in app),
+      # and checks the Home Manager module.
+      - run: nix flake check -L
+
+  # The real app is private: this needs the feed's address and the update key,
+  # which pull requests from forks don't get. Nothing here is uploaded to a
+  # cache or as an artifact; Rex for Windows must not be redistributed.
+  app:
+    runs-on: ubuntu-latest
+    env:
+      REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+      REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
+    steps:
+      - id: secrets
+        run: |
+          if [ -n "$REX_WINE_FEED_URL" ] && [ -n "$REX_WINE_UPDATE_KEY" ]; then
+            echo "available=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "No feed secrets (e.g. a pull request from a fork); skipping the app build."
+          fi
+      - if: steps.secrets.outputs.available
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.secrets.outputs.available
+        name: The feed's host is nowhere in the history
+        run: |
+          host=$(sed -E 's|^[a-z]+://([^/:]+).*|\1|' <<<"$REX_WINE_FEED_URL")
+          echo "::add-mask::$host"
+          if git log --all -p | grep -qiF -- "$host"; then
+            echo "::error::The repository's history contains the private feed host."
+            exit 1
+          fi
+      - if: steps.secrets.outputs.available
+        uses: cachix/install-nix-action@v31
+      - if: steps.secrets.outputs.available
+        run: nix run .#update -- --fetch
+      - if: steps.secrets.outputs.available
+        run: nix build -L --no-link .#rex-wine
