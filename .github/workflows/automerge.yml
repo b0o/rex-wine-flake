@@ -9,15 +9,17 @@ name: automerge
 # Actions are pinned by commit; the comment names the release.
 
 on:
+  # Reviews by people. Copilot's reviews don't start workflows, so the
+  # schedule below picks those up.
   pull_request_review:
     types: [submitted]
-  # When CI finishes after Copilot's review. This runs the default branch's
+  # When CI finishes after the review. This runs the default branch's
   # workflow and never the pull request's code.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [ci]
     types: [completed]
   schedule:
-    - cron: "47 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions: {}
