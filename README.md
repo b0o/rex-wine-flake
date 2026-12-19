@@ -128,9 +128,10 @@ which case you're in:
 
 When you update the `rex-wine` input and it pins a newer build, building
 rex-wine fails with *Rex for Windows build … isn't in the Nix store yet*.
-Run `fetch-app` again to add the new build. It downloads it from the saved
-feed; without one, it asks for a new link. If the feed no longer has that
-build, download the app again from the
+Run the `fetch-app` command the error shows: it names the revision of this
+flake you locked, so it adds the build that revision pins. It downloads it
+from the saved feed; without one, it asks for a new link. If the feed no
+longer has that build, download the app again from the
 [Installation](https://www.superlogical.com/rex/docs/installation) page. If
 you set `app.hash`, remove it once the flake pins your build or a newer one.
 
@@ -143,18 +144,21 @@ Wine's prefix is in `~/.local/share/rex-wine`.
 
 ```nix
 # flake.nix
-inputs.rex-wine.url = "github:b0o/rex-wine-flake";
+inputs.rex-wine = {
+  url = "github:b0o/rex-wine-flake";
+  # Use your nixpkgs: Nix rebuilds the two patched Wine libraries against
+  # your Wine (about 80 seconds), and the binary cache doesn't help. Leave it
+  # out to use the binary cache.
+  inputs.nixpkgs.follows = "nixpkgs";
+  # If you have a flake-parts input.
+  inputs.flake-parts.follows = "flake-parts";
+};
 ```
-
-You can also add `inputs.nixpkgs.follows = "nixpkgs"` to it. Nix then
-rebuilds the two patched Wine libraries against your Wine (about 80 seconds),
-provided the patches still apply to it, and the
-[binary cache](#binary-cache-optional) no longer helps.
 
 ```nix
 # Home Manager configuration
 { inputs, ... }: {
-  imports = [ inputs.rex-wine.homeManagerModules.default ];
+  imports = [ inputs.rex-wine.homeModules.default ];
 
   programs.rex-wine = {
     enable = true;
@@ -163,8 +167,14 @@ provided the patches still apply to it, and the
 }
 ```
 
-This installs the `rex-wine` command and a "Rex (Windows)" desktop entry. The
-window's app ID is `rexapp.exe`. See [Options](#options) for the rest.
+This installs the `rex-wine` and `rex-wine-fetch-app` commands and a
+"Rex (Windows)" desktop entry. The window's app ID is `rexapp.exe`. See
+[Options](#options) for the rest.
+
+The module's package is built with this flake's nixpkgs, so your overlays
+and nixpkgs config don't apply to it. To use yours, add the
+[overlay](#as-a-package-or-overlay) and set
+`package = pkgs.rexWinePackages.rex-wine`.
 
 ### As a package or overlay
 
@@ -201,19 +211,24 @@ Under `programs.rex-wine`:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `defaultShell` | `"bash"` | Shell for new terminals, by name on your `PATH`. Forces the app's `default_shell`; `null` leaves it to `config.ini`. |
+| `defaultShell` | `"bash"` | Shell for new terminals, a program name on your `PATH`. Forces the app's `default_shell`; `null` leaves it to `config.ini`. |
+| `defaultShellArgs` | `[]` | Arguments for `defaultShell`, e.g. `[ "-l" ]`. |
 | `windowsCommands` | `[]` | Other programs `config.ini` uses as shells. The app only starts shells it can see, so these are linked into the prefix. |
 | `driver` | `"auto"` | `"wayland"` (patched), `"x11"`, or `"auto"`: Wayland when `WAYLAND_DISPLAY` is set, otherwise X11. |
-| `settings` | `{}` | App settings forced on every start, e.g. `{ "client.label" = "laptop"; }`. These override `config.ini` and the Settings page. |
+| `settings` | `{}` | App settings forced on every start, e.g. `{ "client.label" = "laptop"; }`. These override `config.ini` and the Settings page. Lists are passed as `[a, b]`. |
+| `extraArgs` | `[]` | More arguments for the app. |
+| `environment` | `{}` | Environment variables to set unless already set, e.g. `{ DXVK_HUD = "fps"; }`. |
 | `initialConfig` | vsync off | Contents of `config.ini` if none exists yet. Written once. |
 | `appDir` | `null` | Keep the app's folder outside the prefix, e.g. `"${config.xdg.configHome}/rex-wine"`. |
 | `dataDir` | `null` | Absolute path for the Wine prefix, logs and state. Defaults to `$XDG_DATA_HOME/rex-wine`. |
 | `palettes` | `{}` | Color palettes, as attribute sets of palette keys, ini text or paths. |
-| `serverSocket` | `null` | Rex server socket. Defaults to `$XDG_RUNTIME_DIR/rex/server.sock`. |
+| `socket` | `null` | Rex server socket. Defaults to `$XDG_RUNTIME_DIR/rex/server.sock`. |
 | `renderer` | `"dxvk"` | `"dxvk"` (Vulkan) or `"wined3d"` (OpenGL, much slower). |
 | `hideMaximized` | `true` | Hide the maximized state from the app, so it fits its window rather than the whole monitor. |
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
+| `desktopEntry.enable`, `.name`, `.icon` | `true`, `"Rex (Windows)"`, `"rex-wine"` | The desktop entry. The icon is a theme name or a file; `"rex-wine"` is the app's own. |
+| `fetchApp.enable` | `true` | Install `rex-wine-fetch-app` from the same revision of this flake. |
 | `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. See [ssh](#ssh). |
 | `app.hash`, `app.version` | `null` | Use a build other than the pinned one ([Which build you get](#which-build-you-get)). |
 
@@ -242,8 +257,8 @@ These environment variables override one start:
 | --- | --- |
 | `REX_WINE_DRIVER` | `auto`, `wayland`, `x11` |
 | `REX_WINE_SOCKET` | path to the server socket |
-| `REX_WINE_WINED3D` | `1` for WineD3D, `0` for DXVK |
-| `REX_WINE_SHOW_MAXIMIZED` | `1` to show the maximized state, `0` to hide it |
+| `REX_WINE_RENDERER` | `dxvk`, `wined3d` |
+| `REX_WINE_HIDE_MAXIMIZED` | `1` to hide the maximized state, `0` to show it |
 
 ### ssh
 
@@ -322,10 +337,10 @@ part in detail, along with measurements and testing notes.
 | Symptom | Fix |
 | --- | --- |
 | Build fails: *isn't in the Nix store yet* | Run `fetch-app` ([After updating the flake](#after-updating-the-flake)). |
-| *no Rex server at …* | Start the Rex server, or set `serverSocket`. |
+| *no Rex server at …* | Start the Rex server, or set `socket`. |
 | *the bridge didn't start* | Check `bridge.log`, run `rex-wine --stop`, then try again. |
 | New tabs fail or try to run PowerShell | Make sure `defaultShell` is on your `PATH`. |
-| Black window or crash at start | Check Vulkan with `vulkaninfo`, or try `REX_WINE_WINED3D=1`. |
+| Black window or crash at start | Check Vulkan with `vulkaninfo`, or try `REX_WINE_RENDERER=wined3d`. |
 | No text | Keep `bundledFonts` on, or set `font_family` and `ui_font_family` to installed fonts. |
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |

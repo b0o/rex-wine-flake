@@ -428,7 +428,7 @@ legacy` or `[render] present: composition (partial)`.
 - **Wine Staging's `dcomp-DCompositionCreateDevice2` patch set** implements
   enough of DirectComposition to work **with WineD3D**: a background thread
   copies the swap chain's front buffer into the window through Direct2D/GDI.
-  With `REX_WINE_WINED3D`-style settings (WineD3D for `d3d11`/`dxgi`), Rex
+  With WineD3D for `d3d11`/`dxgi` (`renderer = "wined3d"`), Rex
   really does present partial frames: its self-check reported *747 partial,
   14 full, 0 partial frames that differed from a full redraw*. But it costs
   ~90% of a core (below), because of the CPU copy plus WineD3D. It doesn't work
