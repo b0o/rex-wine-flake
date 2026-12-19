@@ -40,16 +40,18 @@ Linux server; the Windows app only provides the interface.
 > then follow the enrollment instructions there (see
 > [Installation](https://www.superlogical.com/rex/docs/installation)).
 
-The download is private, so this flake doesn't fetch it. Instead, add it to
-your Nix store once:
+The download link is private, so this flake can't fetch the app for you.
+Once you're enrolled, copy the link to the Windows executable from Rex's
+[Installation](https://www.superlogical.com/rex/docs/installation) page, then
+add the app to your Nix store:
 
 ```sh
 nix run github:b0o/rex-wine-flake#fetch-app
 ```
 
-`fetch-app` asks for your download link or a downloaded file. It doesn't keep
-the link. If the file is a newer build than the one this flake pins, it prints
-a hash you can use with [`app.hash`](#options).
+`fetch-app` asks for the link, or for a file you've already downloaded, and
+doesn't keep the link. If it's a newer build than the one this flake pins, it
+prints a hash you can use with [`app.hash`](#options).
 
 Run it again when the flake pins a new build.
 
