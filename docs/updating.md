@@ -15,6 +15,7 @@ The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build:
 | `server` | The Rex release the build was made from: the oldest server it supports. |
 | `hash` | The SRI hash of the executable; `rex-wine-app` requires exactly this file. |
 | `signature` | Its Ed25519 signature from the update feed, as a record. |
+| `feedTag` | An HMAC of the feed address inside the app, keyed with a digest of the file; `fetch-app` uses it to find and save the address. |
 
 The feed's address, the download links and Superlogical's update key are
 private and are never committed. The update script reads them from the
@@ -23,32 +24,65 @@ contains either private host name.
 
 ### Automatically
 
-The `update` workflow runs daily. With the `REX_WINE_FEED_URL` and
-`REX_WINE_UPDATE_KEY` repository secrets it pins the newest build and opens a
-pull request, which the `ci` workflow builds (including the real app, fetched
-with the same secrets). Review the
+The `update` workflow runs hourly. With the `REX_WINE_FEED_URL` and
+`REX_WINE_UPDATE_KEY` repository secrets it pins the newest build, builds it
+and opens a pull request; while that pull request already pins the newest
+build, runs do nothing. With `REX_WINE_PR_TOKEN`, the `ci` workflow builds the
+pull request too. Review the
 [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
 entries since the previous build and the minimum server before merging.
+
+Only the `ci` workflow's check job uses the public `rex-wine` Cachix cache.
+It pulls from it, and on pushes to `main` with the `CACHIX_AUTH_TOKEN` secret
+pushes the patched Wine (`.#wine-wayland-patched`, whose closure is Wine and
+nixpkgs) and nothing else. The jobs with the app or the feed secrets don't
+use the cache: whoever holds the token could replace what they'd run. Keep it
+that way, and never use the action's automatic push.
+
+Keep the secrets and the logs safe:
+
+- Only the steps that need the feed secrets get them, and actions are pinned
+  by commit; update a pin by its release's commit, after reading the change.
+- The update script only requests `https` addresses on `superlogical.com`,
+  follows redirects only there, and checks every feed value it uses (build,
+  version, server, size, signature, download) before printing or writing it.
+- It masks the feed and download addresses, their hosts and paths, and in CI
+  reports unexpected errors by type only, without a traceback. Keep new
+  output to build numbers and versions.
+- The workflows run on `push`, `pull_request` and `schedule`, so code from
+  forks never gets the secrets. Never use `pull_request_target` or
+  `workflow_run` with these secrets.
 
 ### By hand
 
 ```sh
 export REX_WINE_FEED_URL=…  REX_WINE_UPDATE_KEY=…   # from a password manager, not a file in the repo
 nix run .#update -- --check        # is there a newer build?
-nix run .#update                   # pin the newest build (or: nix run .#update -- 830)
+nix run .#update                   # pin the newest build and add it to the Nix store
+nix run .#update -- 830            # pin build 830, even if it's older
 nix run .#update -- --fetch        # add the pinned build to the Nix store
 nix build .#rex-wine
 ```
 
 `update` downloads the build, checks its size and Ed25519 signature against
 the feed, checks that it still imports what the `normaliz.dll` proxy relies
-on, and rewrites `sources.json`. Commit as
+on, checks that the feed address inside the app is `REX_WINE_FEED_URL` or
+redirects to it (an address, or redirect, off `superlogical.com` is never
+requested), rewrites `sources.json` and adds the build to the Nix store.
+Without a build number it never goes back to an older build. Commit as
 `chore(app): update to build <N>`, with the changelog entries in the
 description.
 
 ### Stop and ask
 
 - A signature or size mismatch. Never pin such a build.
+- A malformed feed value (version, server, size, signature, or a download
+  that isn't `https` on `superlogical.com`): the feed changed format or was
+  tampered with.
+- The feed address inside the app doesn't lead to `REX_WINE_FEED_URL`: the
+  feed has probably moved. Look at the address in the new build (for example
+  with `strings`), and if it's Superlogical's, update the
+  `REX_WINE_FEED_URL` secret and run the workflow again.
 - The import check fails: the proxy needs another way in (see
   [the write-up, §7.4](rex-windows-under-wine.md#74-maximized-windows-the-work-area-problem-and-the-normalizdll-proxy)).
 - The app stops starting under Wine, or the bridge no longer connects (the
