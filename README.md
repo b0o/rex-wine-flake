@@ -24,7 +24,7 @@ and a launcher. The app itself is unmodified; sessions, shells and your
 You need x86_64 Linux with Nix flakes, Vulkan drivers, a Wayland compositor
 or an X11 session, and a running Rex server (at least the version in
 `server` in [`sources.json`](pkgs/rex-wine-app/sources.json); see
-[Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation.md)).
+[Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation)).
 
 1. **Get access.** Rex for Windows is in a private alpha. Join the
    [Rex Discord](https://www.superlogical.com/rex/docs/community/discord) and

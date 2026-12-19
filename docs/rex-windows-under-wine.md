@@ -81,7 +81,7 @@ app loads, in a helper program, or in configuration.
 ## 3. Getting and pinning the app
 
 - **Availability.** Rex for Windows is in alpha and available to testers who
-  enroll (see the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord.md)).
+  enroll (see the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord)).
   Enrolled testers download the newest build from Superlogical. The download
   is private, so this flake never contains it or its address: the user adds
   the file to their Nix store (`rex-wine-fetch-app`), and the package only
@@ -186,7 +186,7 @@ Useful facts:
   which is very useful for testing.
 - The app runs actions from **its own local server's** configuration file
   (here: the Linux server's `init.lua`). See
-  [Where Lua Runs](https://www.superlogical.com/rex/docs/reference/lua.md).
+  [Where Lua Runs](https://www.superlogical.com/rex/docs/reference/lua).
 
 ## 5. Shells and sessions
 
@@ -207,7 +207,7 @@ Useful facts:
   throwaway server started with `SHELL=nu`: it still started bash). Rex for
   Windows' shell setting applies only to local terminals, and its remote host
   entries have no shell field (Superlogical's
-  [Mac settings](https://www.superlogical.com/rex/docs/reference/mac-settings.md)
+  [Mac settings](https://www.superlogical.com/rex/docs/reference/mac-settings)
   say the same: the startup command is for new *local* terminals). Other
   clients (e.g. the community rex-rune client) can send a per-host shell, so
   the difference is client-side. An SSH config can't change this either: the
@@ -514,7 +514,7 @@ This matters to anyone who runs Rex for Windows alongside another client
   the config to tell which client it's for. The only per-client information in
   Lua is `ctx.client_id`, passed to actions and to function bindings at
   key-press time (and function bindings aren't allowed in modes). See
-  [Where Each Function Works](https://www.superlogical.com/rex/docs/reference/lua.md).
+  [Where Each Function Works](https://www.superlogical.com/rex/docs/reference/lua).
 - **`rex.unbind` warns for defaults a client doesn't have.** `rex.unbind`
   removes bindings from the config *and* from the client's built-in defaults.
   A config written to clear one client's defaults makes another client log
@@ -525,7 +525,7 @@ This matters to anyone who runs Rex for Windows alongside another client
   only needed for keys you want to *free* for terminal programs.
 - **Resolution order** (low → high): client built-in defaults → server config
   file → client-side settings/recorded shortcuts
-  ([Keyboard Shortcuts](https://www.superlogical.com/rex/docs/customize/keyboard-shortcuts.md)).
+  ([Keyboard Shortcuts](https://www.superlogical.com/rex/docs/customize/keyboard-shortcuts)).
   Consequences:
   - Rex for Windows' `[keybinds]` entries **beat the server config**. Its
     default `terminal_paste = ctrl+shift+v` silently overrode a server binding
@@ -773,12 +773,12 @@ Rex (Superlogical):
 
 - [Rex](https://www.superlogical.com/rex) and the
   [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
-- [Configuration file](https://www.superlogical.com/rex/docs/customize/config.md)
-- [Lua API reference](https://www.superlogical.com/rex/docs/reference/lua.md)
+- [Configuration file](https://www.superlogical.com/rex/docs/customize/config)
+- [Lua API reference](https://www.superlogical.com/rex/docs/reference/lua)
   (where each function works, where Lua runs, `rex.bind`/`rex.unbind`)
-- [Keyboard Shortcuts](https://www.superlogical.com/rex/docs/customize/keyboard-shortcuts.md)
-  (resolution order), [Key Modes](https://www.superlogical.com/rex/docs/customize/key-modes.md)
-- [Mac Settings](https://www.superlogical.com/rex/docs/reference/mac-settings.md)
+- [Keyboard Shortcuts](https://www.superlogical.com/rex/docs/customize/keyboard-shortcuts)
+  (resolution order), [Key Modes](https://www.superlogical.com/rex/docs/customize/key-modes)
+- [Mac Settings](https://www.superlogical.com/rex/docs/reference/mac-settings)
   (closest published settings reference; shell/startup-command semantics)
 - Docs index for agents: <https://www.superlogical.com/rex/docs/llms.txt>
 - [rex-rune](https://github.com/shuv1337/rex-rune), a community Rex client
