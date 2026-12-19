@@ -38,8 +38,7 @@ Linux server; the Windows app only provides the interface.
 > Rex for Windows is in a private alpha, available only to testers who enroll.
 > To enroll, first join the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord),
 > then follow the enrollment instructions there (see
-> [Installation](https://www.superlogical.com/rex/docs/installation)). Expect
-> bugs and frequent changes.
+> [Installation](https://www.superlogical.com/rex/docs/installation)).
 
 The download is private, so this flake doesn't fetch it. Instead, add it to
 your Nix store once:
