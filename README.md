@@ -128,9 +128,9 @@ which case you're in:
 
 When you update the `rex-wine` input and it pins a newer build, building
 rex-wine fails with *Rex for Windows build … isn't in the Nix store yet*.
-Run the `fetch-app` command the error shows: it names the revision of this
-flake you locked, so it adds the build that revision pins. It downloads it
-from the saved feed; without one, it asks for a new link. If the feed no
+Run the `nix run …#fetch-app` command the error prints; it's tied to the
+revision you locked, so it adds the build that revision pins. It downloads
+it from the saved feed; without one, it asks for a new link. If the feed no
 longer has that build, download the app again from the
 [Installation](https://www.superlogical.com/rex/docs/installation) page. If
 you set `app.hash`, remove it once the flake pins your build or a newer one.
@@ -167,9 +167,8 @@ inputs.rex-wine = {
 }
 ```
 
-This installs the `rex-wine` and `rex-wine-fetch-app` commands and a
-"Rex (Windows)" desktop entry. The window's app ID is `rexapp.exe`. See
-[Options](#options) for the rest.
+This installs the `rex-wine` command and a "Rex (Windows)" desktop entry.
+The window's app ID is `rexapp.exe`. See [Options](#options) for the rest.
 
 The module's package is built with this flake's nixpkgs, so your overlays
 and nixpkgs config don't apply to it. To use yours, add the
@@ -228,7 +227,6 @@ Under `programs.rex-wine`:
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
 | `desktopEntry.enable`, `.name`, `.icon` | `true`, `"Rex (Windows)"`, `"rex-wine"` | The desktop entry. The icon is a theme name or a file; `"rex-wine"` is the app's own. |
-| `fetchApp.enable` | `true` | Install `rex-wine-fetch-app` from the same revision of this flake. |
 | `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. See [ssh](#ssh). |
 | `app.hash`, `app.version` | `null` | Use a build other than the pinned one ([Which build you get](#which-build-you-get)). |
 
@@ -336,7 +334,7 @@ part in detail, along with measurements and testing notes.
 
 | Symptom | Fix |
 | --- | --- |
-| Build fails: *isn't in the Nix store yet* | Run `fetch-app` ([After updating the flake](#after-updating-the-flake)). |
+| Build fails: *isn't in the Nix store yet* | Run the `fetch-app` command the error prints ([After updating the flake](#after-updating-the-flake)). |
 | *no Rex server at …* | Start the Rex server, or set `socket`. |
 | *the bridge didn't start* | Check `bridge.log`, run `rex-wine --stop`, then try again. |
 | New tabs fail or try to run PowerShell | Make sure `defaultShell` is on your `PATH`. |
@@ -351,8 +349,9 @@ part in detail, along with measurements and testing notes.
 
 ## Updating
 
-Update the flake input and, if the pinned build changed, run `fetch-app`
-again ([After updating the flake](#after-updating-the-flake)). Maintainers:
+Update the flake input and, if the pinned build changed, run the `fetch-app`
+command the build error prints
+([After updating the flake](#after-updating-the-flake)). Maintainers:
 see [docs/updating.md](docs/updating.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Project status

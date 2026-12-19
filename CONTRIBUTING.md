@@ -40,6 +40,9 @@ of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
   `flake.nix`; the checks, the dev shell and the formatter are in
   `dev/flake-module.nix`.
 
+- In a fork, change `flakeRef` in `flake.nix` to your fork, so the
+  `fetch-app` command in the build error runs it.
+
 - Use [conventional commits](https://www.conventionalcommits.org/), e.g.
   `fix(launcher): …` or `docs(readme): …`.
 
