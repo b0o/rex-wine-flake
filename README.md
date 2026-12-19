@@ -1,12 +1,12 @@
-# rex-wine
+# rex-wine-flake
 
 [![CI](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml/badge.svg)](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml)
 [![Rex for Windows build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.build&label=Rex%20for%20Windows%20build)](pkgs/rex-wine-app/sources.json)
 [![Minimum Rex server](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.server&label=Rex%20server)](pkgs/rex-wine-app/sources.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Runs Superlogical's [Rex](https://www.superlogical.com/rex) for Windows client
-on Linux, under Wine, connected to the Rex server on your machine.
+A Nix flake for Superlogical's [Rex](https://www.superlogical.com/rex) for Windows client
+on Linux, under Wine, connected to the Rex server on your Linux machine.
 
 Rex's server runs on Linux, but there is no stable public Linux client yet.
 The Windows client works well under Wine with a few fixes, and this flake
