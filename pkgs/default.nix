@@ -2,13 +2,24 @@
 {
   lib,
   newScope,
+  # The flake, for commands printed for users. Forks should change it in
+  # flake.nix.
   flakeRef ? "github:b0o/rex-wine-flake",
-  # The flake's revision, if known, so that commands printed for users run the
-  # same revision (and so pin the same build).
+  # The flake's revision, if known (a clean checkout).
   flakeRev ? null,
+  # The flake's source, for when there's no revision (e.g. a dirty checkout).
+  flakeSource ? null,
 }:
 lib.makeScope newScope (self: {
   inherit flakeRef flakeRev;
+  # Runs fetch-app from this exact flake, so it adds the build it pins.
+  fetchAppCommand = "nix run ${
+    if flakeRev != null
+    then "${flakeRef}/${flakeRev}"
+    else if flakeSource != null
+    then "path:${flakeSource}"
+    else flakeRef
+  }#fetch-app";
   wine-wayland-patched = self.callPackage ./wine-wayland-patched {};
   rex-bridge = self.callPackage ./rex-bridge {};
   rex-normaliz-proxy = self.callPackage ./rex-normaliz-proxy {};

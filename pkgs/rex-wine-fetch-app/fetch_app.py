@@ -28,7 +28,7 @@ Errors never print a link or an address, not even in a traceback.
 
 The package's wrapper sets REX_WINE_SOURCES (the pinned build's sources.json),
 REX_WINE_FLAKE_REF and REX_WINE_FLAKE_REV (the flake and its revision, for
-the commands it prints), and a default SSL_CERT_FILE.
+what it prints), and a default SSL_CERT_FILE.
 """
 
 import argparse
@@ -499,6 +499,8 @@ def main() -> None:
     sources = json.loads(Path(os.environ["REX_WINE_SOURCES"]).read_text())
     flake_ref = os.environ.get("REX_WINE_FLAKE_REF", "<this flake>")
     flake_rev = os.environ.get("REX_WINE_FLAKE_REV", "")
+    # Which flake's pinned build this is, to compare with the build error's.
+    flake = f"rex-wine-flake {flake_rev[:7]}" if flake_rev else "this rex-wine-flake"
 
     source: str | None = args.source
     feed = None if source else saved_feed()
@@ -530,15 +532,15 @@ def main() -> None:
 
     print()
     if outcome == "pinned":
-        print(f"Added Rex for Windows {build_label(sources)}, the pinned build, to the Nix store:")
+        print(f"Added Rex for Windows {build_label(sources)} to the Nix store:")
         print(f"  {store_path}")
-        print("rex-wine can be built now.")
+        print(f"It's the build {flake} pins, so rex-wine can be built now.")
     else:
         override = f'rex-wine-app.override {{ hash = "{exe_hash}"; }}'
         print(f"""Added this Rex for Windows build to the Nix store:
   {store_path}
 
-It isn't the build this version of rex-wine pins ({build_label(sources)}).""")
+It isn't the build {flake} pins ({build_label(sources)}).""")
         if outcome == "older":
             history = history_url(flake_ref)
             print(f"""
@@ -558,8 +560,8 @@ Not every build was pinned. Or use it with this version of rex-wine:""")
 A build rex-wine wasn't tested with may not work under Wine, and some of its
 features may need a newer Rex server.""")
     print()
-    print("The store keeps it while something uses it. If it's garbage-collected, run")
-    print(f"nix run {flake_ref}{'/' + flake_rev if flake_rev else ''}#fetch-app again.")
+    print("If it's ever missing, building rex-wine fails and shows the command that")
+    print("adds it again.")
 
 
 def history_url(flake_ref: str) -> str | None:

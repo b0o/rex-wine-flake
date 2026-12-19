@@ -17,11 +17,16 @@
     nixpkgs,
     flake-parts,
   }: let
-    # Commands printed for users name this revision, which pins the same
-    # build (none for a dirty tree).
+    # Commands printed for users run this exact flake, so they pin the same
+    # build: this revision, or without one (a dirty tree), this source.
+    # Forks should change flakeRef.
     scopeArgs = {
       flakeRef = "github:b0o/rex-wine-flake";
       flakeRev = self.rev or null;
+      flakeSource =
+        if self ? rev
+        then null
+        else self.outPath;
     };
   in
     flake-parts.lib.mkFlake {inherit inputs;} {
