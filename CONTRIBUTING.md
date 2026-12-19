@@ -76,7 +76,9 @@ publicly available, they can be relaxed and the machinery behind them removed
 
 New Rex for Windows builds are pinned by the `update` workflow, which opens a
 pull request that changes only
-[`pkgs/rex-wine-app/sources.json`](pkgs/rex-wine-app/sources.json). Copilot
+[`pkgs/rex-wine-app/sources.json`](pkgs/rex-wine-app/sources.json) and the
+README's badge,
+[`.github/badges/rex-wine-app.json`](.github/badges/rex-wine-app.json). Copilot
 reviews these following
 [`.github/instructions/rex-wine-app-update.instructions.md`](.github/instructions/rex-wine-app-update.instructions.md),
 and the `automerge` workflow merges them once Copilot has approved and CI has

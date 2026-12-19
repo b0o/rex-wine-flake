@@ -1,7 +1,7 @@
 # rex-wine-flake
 
 [![CI](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml/badge.svg)](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml)
-[![Rex for Windows build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.build&label=Rex%20for%20Windows%20build)](pkgs/rex-wine-app/sources.json)
+[![Rex Windows client](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2F.github%2Fbadges%2Frex-wine-app.json)](https://www.superlogical.com/rex/changelog?platform=windows)
 [![Minimum Rex server](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.server&label=Rex%20server)](pkgs/rex-wine-app/sources.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 

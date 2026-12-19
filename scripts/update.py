@@ -16,6 +16,11 @@ address keyed with a digest of the whole file. rex-wine-fetch-app uses it to
 recognise the address in the pinned build, so only someone with the file can
 use the tag to test a guessed address.
 
+From the feed and the public Windows changelog it records the build's release
+date and full version (e.g. 0.1.1-preview.59), and writes the README's badge
+(.github/badges/rex-wine-app.json). A build the changelog doesn't list yet
+isn't pinned; the next run tries again.
+
 The feed's address and the update key are private, so they come from the
 environment, never from the repository:
 
@@ -30,8 +35,11 @@ import argparse
 import base64
 import binascii
 import dataclasses
+import datetime
+import email.utils
 import hashlib
 import hmac
+import html
 import http.client
 import io
 import json
@@ -62,6 +70,15 @@ VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,39}")
 TIMEOUT = 60  # seconds, per connection and read
 MAX_FEED = 10 * 1024**2
 MAX_APP = 512 * 1024**2
+MAX_CHANGELOG = 10 * 1024**2
+
+# The public changelog; each entry's anchor is windows-<full version>.
+CHANGELOG = "https://www.superlogical.com/rex/changelog?platform=windows"
+CHANGELOG_ENTRY = re.compile(r'id="windows-([0-9A-Za-z.+-]{1,40})"')
+
+# The README's badge for the pinned build, read by shields.io's endpoint badge.
+BADGE = ".github/badges/rex-wine-app.json"
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 # What the normaliz.dll proxy (pkgs/rex-normaliz-proxy) needs the app to import.
 PROXY_IMPORTS = {
@@ -187,6 +204,7 @@ class Build:
     url: str
     length: int
     signature: str
+    released: datetime.datetime  # in UTC
 
 
 class Item:
@@ -213,6 +231,12 @@ class Item:
             signature = base64.b64decode(attribute(enclosure, "edSignature"), validate=True)
         except (binascii.Error, ValueError):
             signature = b""
+        try:
+            released = email.utils.parsedate_to_datetime(child_text(self.element, "pubDate"))
+        except (TypeError, ValueError):
+            fail(f"build {build}'s release date in the update feed is malformed")
+        if released.tzinfo is None:
+            fail(f"build {build}'s release date in the update feed has no time zone")
         if not VERSION.fullmatch(version) or not VERSION.fullmatch(server):
             fail(f"build {build}'s version or minimum server in the update feed is malformed")
         if not length.isdecimal() or not 0 < int(length) <= MAX_APP:
@@ -228,6 +252,7 @@ class Item:
             url=url,
             length=int(length),
             signature=base64.b64encode(signature).decode(),
+            released=released.astimezone(datetime.UTC).replace(microsecond=0),
         )
 
 
@@ -306,6 +331,32 @@ def app_feed_tag(data: bytes, build: int, channel: str, feed: str) -> str:
         f"build {build}'s update feed address isn't REX_WINE_FEED_URL and doesn't redirect "
         "to it. The feed may have moved: check the app, and update the secret if so"
     )
+
+
+def changelog_version(build: int) -> str | None:
+    """The full version (e.g. 0.1.1-preview.59) of the changelog entry for build.
+
+    None if the changelog doesn't list the build (yet).
+    """
+    page = fetch(CHANGELOG, "the changelog", MAX_CHANGELOG).decode(errors="replace")
+    entries = list(CHANGELOG_ENTRY.finditer(page))
+    for entry, following in zip(entries, [*entries[1:], None], strict=True):
+        text = page[entry.end() : following.start() if following else len(page)]
+        text = html.unescape(re.sub(r"<[^>]*>", " ", text))
+        match = re.search(r"\bBuild (\d+)\b", text)
+        if match and int(match.group(1)) == build:
+            return entry.group(1)
+    return None
+
+
+def badge(full_version: str, released: datetime.datetime) -> str:
+    """The badge file's contents. Keep in sync with scripts/automerge.py."""
+    month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+        released.month - 1
+    ]
+    message = f"{full_version} ({month} {released.day})"
+    value = {"schemaVersion": 1, "label": "Rex Windows client", "message": message, "color": "blue"}
+    return json.dumps(value, indent=2) + "\n"
 
 
 def repository_mentions(root: Path, text: str) -> bool:
@@ -395,6 +446,20 @@ def main() -> None:
     download_host = urllib.parse.urlsplit(item.url).hostname
     mask_url(item.url)
 
+    full_version = ""
+    if not args.fetch:
+        listed = changelog_version(item.build)
+        if listed is None:
+            # The changelog can lag behind the feed; the next run tries again.
+            print(f"the changelog doesn't list build {item.build} yet; not pinning it")
+            return
+        full_version = listed
+        if not full_version.startswith(item.version + "-") and full_version != item.version:
+            fail(
+                f"the changelog's version for build {item.build} doesn't match the feed's "
+                f"version {item.version}"
+            )
+
     # Neither address may ever be committed.
     for host in {feed_host, download_host}:
         if host and repository_mentions(root, host):
@@ -431,18 +496,30 @@ def main() -> None:
         hash=file_hash,
         signature=item.signature,
         feedTag=tag,
+        fullVersion=full_version,
+        released=item.released.strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
     text = json.dumps(sources, indent=2) + "\n"
+    badge_text = badge(full_version, item.released)
     for host in {feed_host, download_host}:
-        if host and host.lower() in text.lower():
-            fail("the new sources.json would contain a private host name")
+        if host and host.lower() in (text + badge_text).lower():
+            fail("the new sources.json or badge would contain a private host name")
     sources_path.write_text(text)
+    (root / BADGE).parent.mkdir(parents=True, exist_ok=True)
+    (root / BADGE).write_text(badge_text)
     add_to_store(data)
     print(
-        f"pinned build {item.build} "
-        f"(version {item.version}, needs Rex server {item.server} or newer)"
+        f"pinned build {item.build} ({full_version}, released "
+        f"{item.released:%Y-%m-%d}, needs Rex server {item.server} or newer)"
     )
-    github_output(build=item.build, version=item.version, server=item.server)
+    github_output(
+        build=item.build,
+        version=item.version,
+        server=item.server,
+        full_version=full_version,
+        released=f"{item.released:%Y-%m-%d}",
+        changelog=f"{CHANGELOG}#windows-{full_version}",
+    )
 
 
 if __name__ == "__main__":

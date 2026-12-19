@@ -73,13 +73,15 @@ jobs:
           commit-message: "chore(app): update to build ${{ steps.update.outputs.build }}"
           title: "chore(app): update to build ${{ steps.update.outputs.build }}"
           body: |
-            Pins Rex for Windows build ${{ steps.update.outputs.build }} (version ${{ steps.update.outputs.version }}).
+            Pins Rex for Windows **${{ steps.update.outputs.full_version }}** (build ${{ steps.update.outputs.build }}, version ${{ steps.update.outputs.version }}), released ${{ steps.update.outputs.released }}.
 
             - Needs Rex server **${{ steps.update.outputs.server }}** or newer.
             - Size and Ed25519 signature checked against the update feed; the `normaliz.dll` proxy's imports are still there; the feed address inside the app is unchanged.
             - Built with `nix build .#rex-wine` in this run.
 
-            What changed: [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows).
+            What changed: [${{ steps.update.outputs.full_version }} in the Windows changelog](${{ steps.update.outputs.changelog }}).
 
             After merging, users run `fetch-app` again (without arguments if they've saved the feed).
-          add-paths: pkgs/rex-wine-app/sources.json
+          add-paths: |
+            pkgs/rex-wine-app/sources.json
+            .github/badges/rex-wine-app.json

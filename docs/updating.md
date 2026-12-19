@@ -16,6 +16,12 @@ The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build:
 | `hash` | The SRI hash of the executable; `rex-wine-app` requires exactly this file. |
 | `signature` | Its Ed25519 signature from the update feed, as a record. |
 | `feedTag` | An HMAC of the feed address inside the app, keyed with a digest of the file; `fetch-app` uses it to find and save the address. |
+| `fullVersion` | The version in the [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows) entry that names the build (e.g. `0.1.1-preview.59`). |
+| `released` | When the feed published the build, in UTC. |
+
+The update script also writes `.github/badges/rex-wine-app.json`, which the
+README's badge reads through shields.io (e.g. *0.1.1-preview.59 (Dec 18)*).
+It doesn't pin a build until the changelog lists it.
 
 The feed's address, the download links and Superlogical's update key are
 private and are never committed. The update script reads them from the
@@ -34,18 +40,21 @@ Copilot reviews the pull request, following
 [the review instructions](../.github/instructions/rex-wine-app-update.instructions.md)
 (the `main` ruleset requests the review on every push). Copilot's approval
 counts toward the ruleset's one required approval only on pull requests that
-change nothing but `sources.json` (a repository setting under Copilot → Code
-review). Once Copilot has approved the head commit and the `check` and `app`
-jobs have passed, the `automerge` workflow squash-merges it. It runs after
-each review, after each `ci` run, and hourly, and it merges with its own
-token, so the ruleset still applies. Before merging,
+change nothing but `sources.json` and the badge (the file paths under
+Copilot → Code review in the repository's settings). Once Copilot has
+approved the head commit and the `check` and `app` jobs have passed, the
+`automerge` workflow squash-merges it. It runs every 15 minutes, after each
+`ci` run and after reviews by people (Copilot's reviews don't start
+workflows), and it merges with its own token, so the ruleset still applies.
+Before merging,
 [`scripts/automerge.py`](../scripts/automerge.py) checks, from the GitHub API
 and never the pull request's checkout, that:
 
 - the pull request is from `update/rex-wine-app` in this repository, opened by
   the repository's owner, against `main`, and isn't a draft;
-- it changes only `sources.json`, with the expected keys and formats, the same
-  channel, a newer build, a new hash and a server that isn't older;
+- it changes only `sources.json` and the badge; `sources.json` has the
+  expected keys and formats, the same channel, a newer build, a new hash, and
+  a server and release date that aren't older; the badge matches it exactly;
 - its title names that build, and no review requests changes.
 
 If any of that fails, it leaves the pull request for you. Then review the
@@ -98,9 +107,13 @@ description.
 ### Stop and ask
 
 - A signature or size mismatch. Never pin such a build.
-- A malformed feed value (version, server, size, signature, or a download
-  that isn't `https` on `superlogical.com`): the feed changed format or was
-  tampered with.
+- A malformed feed value (version, server, size, signature, release date, or
+  a download that isn't `https` on `superlogical.com`): the feed changed
+  format or was tampered with.
+- The changelog's version for the build doesn't start with the feed's
+  version, or the changelog hasn't listed a build for a long time: the
+  changelog's format may have changed (the script looks for an anchor
+  `windows-<version>` and "Build <N>" in its entry).
 - The feed address inside the app doesn't lead to `REX_WINE_FEED_URL`: the
   feed has probably moved. Look at the address in the new build (for example
   with `strings`), and if it's Superlogical's, update the

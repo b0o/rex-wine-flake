@@ -8,9 +8,11 @@ from the GitHub API and nothing from the pull request's checkout:
 - it was opened by the repository's owner (the update workflow's token),
   from this repository, against the default branch, and isn't a draft;
 - its title is the update workflow's, for the build it pins;
-- it changes only pkgs/rex-wine-app/sources.json, and the new file has the
-  expected keys and formats, the same channel, a newer build and a server
-  that isn't older than on the default branch;
+- it changes only pkgs/rex-wine-app/sources.json and the README's badge,
+  .github/badges/rex-wine-app.json; the new sources.json has the expected
+  keys and formats, the same channel, a newer build, a server and a release
+  date that aren't older than on the default branch, and the badge says
+  exactly what update.py writes for it;
 - the ci workflow's check and app jobs passed on its head commit;
 - Copilot approved its head commit, and no review requests changes.
 
@@ -23,6 +25,7 @@ merged unchecked. Anything else, it leaves the pull request for a person.
 """
 
 import base64
+import datetime
 import json
 import os
 import re
@@ -35,7 +38,19 @@ from typing import Any, NoReturn
 API = "https://api.github.com"
 BRANCH = "update/rex-wine-app"
 SOURCES = "pkgs/rex-wine-app/sources.json"
-KEYS = {"channel", "build", "version", "server", "hash", "signature", "feedTag"}
+BADGE = ".github/badges/rex-wine-app.json"
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+KEYS = {
+    "channel",
+    "build",
+    "version",
+    "server",
+    "hash",
+    "signature",
+    "feedTag",
+    "fullVersion",
+    "released",
+}
 REQUIRED_CHECKS = {"check", "app"}
 GITHUB_ACTIONS_APP = 15368
 COPILOT = {"copilot-pull-request-reviewer[bot]", "Copilot"}
@@ -44,6 +59,7 @@ VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,39}")
 HASH = re.compile(r"sha256-[A-Za-z0-9+/]{43}=")
 SIGNATURE = re.compile(r"[A-Za-z0-9+/]{86}==")
 FEED_TAG = re.compile(r"[0-9a-f]{64}")
+RELEASED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
@@ -77,12 +93,18 @@ def api(method: str, path: str, body: dict | None = None) -> Any:
     return json.loads(data) if data else None
 
 
-def sources_at(repo: str, ref: str) -> dict:
-    path = f"/repos/{repo}/contents/{SOURCES}?ref={urllib.parse.quote(ref)}"
-    content = api("GET", path)
+def file_at(repo: str, path: str, ref: str) -> str:
+    content = api("GET", f"/repos/{repo}/contents/{path}?ref={urllib.parse.quote(ref)}")
     try:
-        value = json.loads(base64.b64decode(content["content"]))
+        return base64.b64decode(content["content"]).decode()
     except (KeyError, TypeError, ValueError):
+        skip(f"couldn't read {path} at {ref[:12]}")
+
+
+def sources_at(repo: str, ref: str) -> dict:
+    try:
+        value = json.loads(file_at(repo, SOURCES, ref))
+    except ValueError:
         skip(f"{SOURCES} at {ref[:12]} isn't valid JSON")
     if not isinstance(value, dict):
         skip(f"{SOURCES} at {ref[:12]} isn't a JSON object")
@@ -125,7 +147,32 @@ def check_sources(new: dict, old: dict) -> int:
         skip("the hash didn't change")
     if semver(new["server"]) < semver(old.get("server", "0.0.0")):
         skip("the minimum server is older than the pinned one's")
+    full = new["fullVersion"]
+    if not isinstance(full, str) or not VERSION.fullmatch(full):
+        skip("fullVersion is malformed")
+    if full != new["version"] and not full.startswith(new["version"] + "-"):
+        skip("fullVersion doesn't start with version")
+    if not isinstance(new["released"], str) or not RELEASED.fullmatch(new["released"]):
+        skip("released is malformed")
+    try:
+        released = datetime.datetime.strptime(new["released"], "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        skip("released isn't a date")
+    if released > datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1):
+        skip("released is in the future")
+    if "released" in old and new["released"] < old["released"]:
+        skip("released is older than the pinned build's")
     return build
+
+
+def badge(full_version: str, released: datetime.datetime) -> str:
+    """The badge file's contents. Keep in sync with scripts/update.py."""
+    month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+        released.month - 1
+    ]
+    message = f"{full_version} ({month} {released.day})"
+    value = {"schemaVersion": 1, "label": "Rex Windows client", "message": message, "color": "blue"}
+    return json.dumps(value, indent=2) + "\n"
 
 
 def main() -> None:
@@ -156,10 +203,20 @@ def main() -> None:
         skip("it's a draft")
 
     files = api("GET", f"/repos/{repo}/pulls/{number}/files?per_page=100")
-    if [(f["filename"], f["status"]) for f in files] != [(SOURCES, "modified")]:
-        skip(f"it changes more than {SOURCES}")
+    changed = {f["filename"]: f["status"] for f in files}
+    if (
+        len(files) != len(changed)
+        or set(changed) != {SOURCES, BADGE}
+        or changed[SOURCES] != "modified"
+        or changed[BADGE] not in {"modified", "added"}
+    ):
+        skip(f"it doesn't change just {SOURCES} and {BADGE}")
 
-    build = check_sources(sources_at(repo, head), sources_at(repo, default_branch))
+    new = sources_at(repo, head)
+    build = check_sources(new, sources_at(repo, default_branch))
+    released = datetime.datetime.strptime(new["released"], "%Y-%m-%dT%H:%M:%S%z")
+    if file_at(repo, BADGE, head) != badge(new["fullVersion"], released):
+        skip(f"{BADGE} doesn't match {SOURCES}")
     title = f"chore(app): update to build {build}"
     if pr["title"] != title:
         skip("the title doesn't match the build")
