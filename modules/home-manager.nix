@@ -64,7 +64,8 @@ in {
         example = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
         description = ''
           The SRI hash of a Rex for Windows build to use instead of the pinned
-          one. Add the build to the Nix store with `rex-wine-fetch-app`, which
+          one. Add the build to the Nix store with fetch-app (the
+          `nix run …#fetch-app` command shown when a build is missing), which
           prints its hash. null uses the pinned build.
         '';
       };
@@ -278,16 +279,6 @@ in {
       };
     };
 
-    fetchApp.enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = ''
-        Install `rex-wine-fetch-app` from the same revision of this flake, to
-        add the pinned build (or another, see {option}`app.hash`) to the Nix
-        store again, e.g. after garbage collection.
-      '';
-    };
-
     ssh.disableMultiplexing = mkOption {
       type = types.bool;
       default = true;
@@ -384,7 +375,7 @@ in {
         cfg.palettes;
     };
 
-    home.packages = [cfg.finalPackage] ++ lib.optional cfg.fetchApp.enable cfg.finalPackage.fetchApp;
+    home.packages = [cfg.finalPackage];
 
     programs.ssh.includes = lib.mkIf cfg.ssh.disableMultiplexing (lib.mkBefore [cfg.ssh.configFile]);
   };

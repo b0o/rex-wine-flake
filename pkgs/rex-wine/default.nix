@@ -26,7 +26,6 @@
   rex-bridge,
   rex-normaliz-proxy,
   rex-unix-exec,
-  rex-wine-fetch-app,
   # Forced settings, as { "section.key" = value; }; a list becomes [a, b].
   settings ? {},
   # More arguments for the app, before the command line's.
@@ -443,7 +442,6 @@ in
     paths = [launcher app] ++ lib.optional desktopEntry desktopItem;
     passthru = {
       inherit app launcher wine configFlags sshConfig;
-      fetchApp = rex-wine-fetch-app;
       bridge = rex-bridge;
       normalizProxy = rex-normaliz-proxy;
       unixExec = rex-unix-exec;

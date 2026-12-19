@@ -148,7 +148,6 @@
         assert lib.assertMsg (lib.length forcedWarnings == 1) "no warning for a forced programs.ssh.includes";
         assert lib.assertMsg (forcedWithFile.warnings == []) "a warning although ssh.configFile is included";
         assert lib.assertMsg (!relativeDataDir) "a relative dataDir was accepted";
-        assert lib.assertMsg (lib.any (p: lib.getName p == "rex-wine-fetch-app") hm.home.packages) "fetch-app isn't installed";
           pkgs.runCommand "home-manager-module-check" {
             launcher = "${finalPackage}/bin/rex-wine";
             wine = scope.wine-wayland-patched;
