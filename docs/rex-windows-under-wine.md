@@ -62,7 +62,7 @@ app loads, in a helper program, or in configuration.
 
 | Component | Version |
 | --- | --- |
-| Rex for Windows | 0.1.1 preview builds 776 (`0.1.1-preview.56`) and 822 (`0.1.1-preview.58`) |
+| Rex for Windows | 0.1.1 preview builds 776 (`0.1.1-preview.56`), 822 (`0.1.1-preview.58`) and 879 |
 | Rex server (Linux) | `1.0.2-snapshot.3201` (API revision 41) |
 | Wine | nixpkgs `wineWow64Packages.staging`, **11.23** (development series) |
 | DXVK | nixpkgs, 3.1.1 |
@@ -130,8 +130,8 @@ app loads, in a helper program, or in configuration.
 - **Check after updating** that the build still imports what the
   `normaliz.dll` proxy relies on (`objdump -p rexapp.exe`: `Normaliz.dll` with
   `IdnToAscii`/`IdnToUnicode`, and user32's `IsZoomed`, `GetWindowPlacement`,
-  `GetWindowLongW`, `GetWindowLongPtrW`, `RegisterClassExW`). Builds 776 and 822
-  were identical in this respect.
+  `GetWindowLongW`, `GetWindowLongPtrW`, `RegisterClassExW`). Builds 776, 822
+  and 879 were identical in this respect.
 - **App icon.** Extract it from the executable with icoutils:
   `wrestool -x -t 14 -n APPICON rexapp.exe > rex.ico; icotool -x rex.ico`.
 
