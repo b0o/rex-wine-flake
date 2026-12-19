@@ -102,6 +102,14 @@ app loads, in a helper program, or in configuration.
   running
   `openssl pkeyutl -verify -pubin -keyform DER -rawin -in rexapp.exe -sigfile sig`.
   Also check the size matches the feed. Pin the SRI hash and signature.
+- **Authenticode.** The executable is also signed for Windows, by
+  "Superlogical, Inc." through Microsoft's code-signing service, with short-lived
+  certificates and a trusted timestamp. Unlike the feed signature, anyone can
+  check this one. `rex-wine-fetch-app` verifies it offline with
+  [signify](https://github.com/ralphje/signify), against Microsoft's
+  trusted-root list (the one Windows uses), and requires that signer, since
+  any certificate from those roots would otherwise pass. It doesn't check
+  revocation lists. Wine itself never checks signatures.
 - **Minimum server.** The feed item's description names the Rex release the
   build came from ("Rex 1.0.2-preview.3"); treat that as the minimum server.
 - **Turn off the app's own updater** (`updates.check_automatically`,
@@ -732,7 +740,7 @@ Facts that make this safe and some limits:
 | `unix-exec` | `pkgs/rex-unix-exec` | [§12](#12-remote-hosts-over-ssh) |
 | Launcher | `pkgs/rex-wine` | [§14](#14-wine-prefix-and-process-lifecycle); options are its `override` arguments. |
 | Home Manager module | `modules/home-manager.nix` | `programs.rex-wine`, including the ssh block from [§12.3](#123-ssh-config-gotchas). |
-| Updates | `scripts/update.sh` | Verifies the signature and size, records the minimum server, checks the proxy's imports; see [updating](updating.md). |
+| Updates | `scripts/update.py` | Verifies the signature and size, records the minimum server, checks the proxy's imports; see [updating](updating.md). |
 
 Defaults that proved right and are built in: DXVK, the updater off, the
 Windows shells disabled, the tray off, and (seeded into a new `config.ini`)

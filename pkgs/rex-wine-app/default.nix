@@ -62,7 +62,10 @@ in
       runHook postInstall
     '';
 
-    passthru = {inherit sources pinned;};
+    passthru = {
+      inherit sources pinned;
+      sourcesFile = ./sources.json;
+    };
 
     meta = {
       description = "Superlogical's Rex for Windows client (alpha)";

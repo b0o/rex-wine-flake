@@ -20,9 +20,9 @@ Things we know we want to improve. None of them block using rex-wine today.
 
 ## The app
 
-- **Authenticode check.** `rex-wine-fetch-app` only checks the hash against
-  the pin. Checking the executable's Authenticode signature (e.g. with
-  `osslsigncode`) would let it vouch for builds newer than the pin too.
+- **Authenticode check in updates.** `rex-wine-fetch-app` checks that a
+  download is signed by Superlogical. The update script could run the same
+  check on each build it pins, alongside the update-feed signature.
 - **Remote hosts' shell.** Remote `ssh://` hosts start the remote account's
   login shell; Rex for Windows has no per-host shell setting
   ([write-up §5](docs/rex-windows-under-wine.md#5-shells-and-sessions)).

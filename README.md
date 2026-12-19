@@ -40,20 +40,53 @@ Linux server; the Windows app only provides the interface.
 > then follow the enrollment instructions there (see
 > [Installation](https://www.superlogical.com/rex/docs/installation)).
 
-The download link is private, so this flake can't fetch the app for you.
-Once you're enrolled, copy the link to the Windows client app (not the Windows
-server) from Rex's [Installation](https://www.superlogical.com/rex/docs/installation)
-page, then add it to your Nix store:
+The Rex for Windows download link is private, so this flake can't fetch it for
+you. Once you're enrolled in the alpha, copy the link to the Windows client app
+(not the Windows server) from Rex's
+[Installation](https://www.superlogical.com/rex/docs/installation) page, then
+add it to your Nix store with the `fetch-app` script:
 
 ```sh
 nix run github:b0o/rex-wine-flake#fetch-app
 ```
 
 `fetch-app` asks for the link, or for a file you've already downloaded, and
-doesn't keep the link. If it's a newer build than the one this flake pins, it
-prints a hash you can use with [`app.hash`](#options).
+doesn't keep the link. It checks that the file is signed by Superlogical
+(Windows' Authenticode signature). If it isn't, it warns you and asks before
+adding the file (use `--no-verify` to skip).
 
-Run it again when the flake pins a new build.
+#### Which build you get
+
+This flake pins one exact build of the app by its hash (see
+[`sources.json`](pkgs/rex-wine-app/sources.json)), and rex-wine only uses
+that file.
+
+The download link from the Rex docs always gives you Superlogical's newest
+build, which may be newer than the one this flake pins. `fetch-app` tells you
+which case you're in:
+
+- **It's the pinned build.** You're done.
+- **It's a different build.** `fetch-app` still adds it to your Nix store and
+  prints its hash, but rex-wine won't use it on its own. If the signature
+  check passed, it's an official build, most likely a newer one. Either wait
+  for this flake to pin that build, or use it now by giving its hash to the
+  Home Manager module:
+
+  ```nix
+  programs.rex-wine.app.hash = "sha256-…";   # the hash fetch-app printed
+  ```
+
+  A build newer than the pinned one hasn't been tested with rex-wine, and
+  there's no guarantee it works: it may need a newer Rex server, or change
+  something rex-wine relies on.
+
+#### After updating the flake
+
+When you update the `rex-wine` input and it pins a newer build, building
+rex-wine fails with *Rex for Windows build … isn't in the Nix store yet*.
+Download the app again from the Installation page and run `fetch-app` again
+to add the new build. If you set `app.hash`, remove it once the flake pins
+your build or a newer one.
 
 ### 2. Run it
 
