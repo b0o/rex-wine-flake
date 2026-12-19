@@ -1,6 +1,6 @@
 """Add a Rex for Windows build to the Nix store, where rex-wine-app looks for it.
 
-    rex-wine-fetch-app [--no-verify] [LINK | FILE]
+    rex-wine-fetch-app [--no-verify] [--pinned | --as-is] [LINK | FILE]
 
 Takes the download link Superlogical gives enrolled testers, or a file
 downloaded from it. The link is used once and neither printed nor saved.
@@ -16,6 +16,14 @@ sources.json's feedTag tells the address apart from any other text in the
 app that looks like one: it's an HMAC of the address keyed with a digest of
 the whole file, so only someone with the file can test a guess against it.
 
+If the file isn't the pinned build, it says which build it is (by its hash,
+from sources.json's history, or else by its size in the feed) and offers to
+download the pinned build from the feed instead, to keep the file, or to
+cancel; --pinned and --as-is choose without asking. The feed address comes
+from the saved address, from a known build by its feedTag, or else from the
+addresses the app names, trusted only once the pinned build downloaded from
+it matches the pinned hash.
+
 Errors never print a link or an address, not even in a traceback.
 
 The package's wrapper sets REX_WINE_SOURCES (the pinned build's sources.json),
@@ -25,6 +33,7 @@ REX_WINE_FLAKE_REF, and a default SSL_CERT_FILE.
 import argparse
 import base64
 import contextlib
+import dataclasses
 import hashlib
 import hmac
 import http.client
@@ -142,30 +151,64 @@ def saved_feed() -> str | None:
     return None
 
 
-def feed_builds(url: str) -> dict[int, str]:
-    """The feed's builds and their download addresses."""
+@dataclasses.dataclass(frozen=True)
+class FeedBuild:
+    url: str
+    length: int
+    version: str
+
+
+def read_feed(url: str) -> dict[int, FeedBuild] | None:
+    """The feed's builds, or None if url isn't a readable update feed."""
     if not official(url):
-        fail(f"the update feed isn't on {DOMAIN}; not using it")
+        return None
     try:
         with OFFICIAL.open(url, timeout=TIMEOUT) as response:
             data = response.read(MAX_FEED + 1)
         if len(data) > MAX_FEED:
-            fail("the update feed is larger than expected")
+            return None
         root = ET.fromstring(data)
     except (*REQUEST_ERRORS, ET.ParseError):
-        fail("couldn't read the update feed")
+        return None
     builds = {}
     for item in root.iter("item"):
         enclosure = item.find("enclosure")
         build = child_text(item, "version").strip()
+        length = (enclosure.get("length") or "").strip() if enclosure is not None else ""
         if enclosure is not None and build.isdecimal() and len(build) < 10:
-            builds[int(build)] = (enclosure.get("url") or "").strip()
+            builds[int(build)] = FeedBuild(
+                url=(enclosure.get("url") or "").strip(),
+                length=int(length) if length.isdecimal() and len(length) < 12 else -1,
+                version=child_text(item, "shortVersionString").strip(),
+            )
+    return builds or None
+
+
+def feed_builds(url: str) -> dict[int, FeedBuild]:
+    """The feed's builds; fails if it can't be read."""
+    if not official(url):
+        fail(f"the update feed isn't on {DOMAIN}; not using it")
+    builds = read_feed(url)
+    if builds is None:
+        fail("couldn't read the update feed")
     return builds
+
+
+def download_pinned(builds: dict[int, FeedBuild], pinned: dict, exe: Path) -> None:
+    """Download the pinned build from the feed's builds; its hash must match the pin."""
+    entry = builds.get(pinned["build"])
+    if entry is None or not official(entry.url):
+        fail(f"the update feed's download of build {pinned['build']} isn't usable")
+    note(f"downloading Rex for Windows build {pinned['build']} from its update feed")
+    download(entry.url, exe, "the download failed", OFFICIAL.open)
+    if file_hash(exe) != pinned["hash"]:
+        fail(f"the feed's build {pinned['build']} doesn't match the hash rex-wine pins; not added")
 
 
 def fetch_pinned(feed: str, pinned: dict, exe: Path) -> None:
     """Download the pinned build from the feed; its hash must match the pin."""
-    url = feed_builds(feed).get(pinned["build"])
+    entry = feed_builds(feed).get(pinned["build"])
+    url = entry.url if entry else ""
     if not url:
         fail(
             f"the update feed no longer has build {pinned['build']}. Download the app from "
@@ -209,26 +252,154 @@ def write_private(path: Path, text: str) -> None:
         raise
 
 
-def save_feed(exe: Path, pinned: dict) -> None:
-    """Save the update-feed address named in the pinned build."""
-    tag = pinned.get("feedTag")
-    if not tag:
-        return
-    data = exe.read_bytes()
+def tagged_feed(data: bytes, tag: str, channel: str) -> str | None:
+    """The feed address in the app whose feedTag is tag, if it's on Superlogical's domain."""
     key = tag_key(data)
     template = next(
         (t for t in set(FEED_TEMPLATE.findall(data)) if hmac.compare_digest(feed_tag(key, t), tag)),
         None,
     )
     if template is None:
-        return
-    url = template.decode().replace("%s", pinned["channel"])
-    if not official(url):
+        return None
+    url = template.decode().replace("%s", channel)
+    return url if official(url) else None
+
+
+def candidate_feeds(data: bytes, channel: str) -> list[str]:
+    """Addresses in the app that may be its feed; only those on Superlogical's domain."""
+    urls = {t.decode().replace("%s", channel) for t in FEED_TEMPLATE.findall(data)}
+    return sorted(url for url in urls if official(url))[:10]
+
+
+def save_feed_url(url: str) -> None:
+    """Save the feed address, readable only by you, unless one is already set."""
+    if saved_feed():
         return
     path = feed_file()
     write_private(path, url + "\n")
     note(f"Saved the app's update feed address to {path}.")
     note("Next time, run fetch-app without arguments to download the pinned build.")
+
+
+def save_feed(exe: Path, pinned: dict) -> None:
+    """Save the update-feed address named in the pinned build."""
+    tag = pinned.get("feedTag")
+    if tag and (url := tagged_feed(exe.read_bytes(), tag, pinned["channel"])):
+        save_feed_url(url)
+
+
+def app_full_version(data: bytes, version: str) -> str | None:
+    """The app's full version (e.g. 0.1.1-preview.59), if it names exactly one."""
+    pattern = re.escape(version.encode()) + rb"-[a-z]{1,20}\.[0-9]{1,6}"
+    found = set(re.findall(rb"(?<![0-9A-Za-z.])" + pattern + rb"(?![0-9A-Za-z.])", data))
+    return found.pop().decode() if len(found) == 1 else None
+
+
+def build_label(entry: dict) -> str:
+    """E.g. "0.1.1-preview.59 (build 879)"."""
+    full = entry.get("fullVersion")
+    return f"{full} (build {entry['build']})" if full else f"build {entry['build']}"
+
+
+def choose(options: list[tuple[str, str]], preset: str | None) -> str:
+    """Ask which option to take; preset is the choice from a flag, if any."""
+    keys = [key for key, _ in options]
+    if preset:
+        if preset not in keys:
+            fail(f"--{preset} isn't possible here")
+        return preset
+    if not sys.stdin.isatty():
+        flags = " or ".join(f"--{key}" for key in keys if key != "cancel")
+        fail(f"not the pinned build; run it in a terminal to choose, or pass {flags}", 2)
+    for number, (_, text) in enumerate(options, 1):
+        print(f"  [{number}] {text}", file=sys.stderr)
+    while True:
+        try:
+            answer = input(f"Choose [1-{len(options)}, default 1]: ").strip() or "1"
+        except EOFError:
+            answer = str(len(options))
+        if answer.isdecimal() and 1 <= int(answer) <= len(options):
+            return keys[int(answer) - 1]
+
+
+def other_build(exe: Path, sources: dict, preset: str | None) -> tuple[str, int | None]:
+    """Handle a file that isn't the pinned build.
+
+    Returns what was chosen ("pinned", "as-is" or "older") and the file's
+    build number, if known.
+
+    Offers to download the pinned build from the update feed instead. The feed
+    address comes from the saved address, from the app itself by its build's
+    feedTag if sources.json knows the build, or else from the addresses the
+    app names; an address found that last way is only trusted (and saved) once
+    the pinned build downloaded from it matches the pinned hash.
+    """
+    data = exe.read_bytes()
+    channel = sources["channel"]
+    entry = next((e for e in sources.get("history", []) if e["hash"] == file_hash(exe)), None)
+
+    feeds: list[tuple[str, bool]] = []
+    if saved := saved_feed():
+        feeds.append((saved, True))
+    if entry and (url := tagged_feed(data, entry["feedTag"], channel)):
+        feeds.append((url, True))
+    feeds += [(url, False) for url in candidate_feeds(data, channel)]
+    feed, builds, trusted = None, None, False
+    for url, verified in feeds:
+        if builds := read_feed(url):
+            feed, trusted = url, verified
+            break
+
+    given: int | None = entry["build"] if entry else None
+    label = build_label(entry) if entry else None
+    if given is None and builds:
+        sizes = [b for b, e in builds.items() if e.length == exe.stat().st_size]
+        if len(sizes) == 1:
+            given = sizes[0]
+            full = app_full_version(data, builds[given].version)
+            label = build_label({"build": given, "fullVersion": full})
+    pinned_label = build_label(sources)
+
+    if given is None:
+        print(
+            f"\nThis isn't the Rex for Windows build rex-wine pins ({pinned_label}).",
+            file=sys.stderr,
+        )
+        relation = "other"
+    elif given > sources["build"]:
+        note(f"\nThis is Rex for Windows {label}, newer than {pinned_label}, which rex-wine pins.")
+        relation = "newer"
+    else:
+        note(f"\nThis is Rex for Windows {label}, older than {pinned_label}, which rex-wine pins.")
+        relation = "older"
+
+    can_download = bool(feed and builds and sources["build"] in builds)
+    options: list[tuple[str, str]] = []
+    if can_download:
+        options.append(("pinned", f"Download the pinned {pinned_label} instead (recommended)"))
+    elif feed:
+        note(f"Its update feed no longer has the pinned {pinned_label}.")
+    else:
+        note("Couldn't find its update feed to download the pinned build from.")
+    if relation == "older":
+        options.append(
+            ("as-is", "Keep this build, with an older rex-wine that pins it, or as it is")
+        )
+    else:
+        options.append(("as-is", "Use this build anyway (rex-wine wasn't tested with it)"))
+    options.append(("cancel", "Cancel"))
+
+    choice = choose(options, preset)
+    if choice == "cancel":
+        fail("not added")
+    if choice == "pinned" and feed and builds:
+        download_pinned(builds, sources, exe)
+        # The pinned hash matched, so this is the feed.
+        save_feed_url(feed)
+        return "pinned", sources["build"]
+    if trusted and feed:
+        save_feed_url(feed)
+    return ("older" if relation == "older" else "as-is"), given
 
 
 def signature_problem(exe: Path) -> str | None:
@@ -307,9 +478,24 @@ def main() -> None:
         action="store_true",
         help="don't check that the file is signed by Superlogical",
     )
+    other = parser.add_mutually_exclusive_group()
+    other.add_argument(
+        "--pinned",
+        dest="preset",
+        action="store_const",
+        const="pinned",
+        help="if it isn't the pinned build, download the pinned build instead",
+    )
+    other.add_argument(
+        "--as-is",
+        dest="preset",
+        action="store_const",
+        const="as-is",
+        help="if it isn't the pinned build, add it anyway",
+    )
     args = parser.parse_args()
 
-    pinned = json.loads(Path(os.environ["REX_WINE_SOURCES"]).read_text())
+    sources = json.loads(Path(os.environ["REX_WINE_SOURCES"]).read_text())
     flake_ref = os.environ.get("REX_WINE_FLAKE_REF", "<this flake>")
 
     source: str | None = args.source
@@ -320,18 +506,19 @@ def main() -> None:
             sys.exit(2)
         source = input("Rex for Windows download link or downloaded file: ").strip()
 
+    outcome, given = "pinned", None
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "rexapp.exe"
         if source:
             get_source(source, exe, args.no_verify)
         elif feed:
-            fetch_pinned(feed, pinned, exe)
+            fetch_pinned(feed, sources, exe)
+        if file_hash(exe) == sources["hash"]:
+            if source:
+                save_feed(exe, sources)
+        else:
+            outcome, given = other_build(exe, sources, args.preset)
         exe_hash = file_hash(exe)
-        if source and not saved_feed():
-            if exe_hash == pinned["hash"]:
-                save_feed(exe, pinned)
-            else:
-                note("The update feed address is only saved from the pinned build.")
         store_path = subprocess.run(
             ["nix-store", "--add-fixed", "sha256", str(exe)],
             check=True,
@@ -339,8 +526,9 @@ def main() -> None:
             text=True,
         ).stdout.strip()
 
-    if exe_hash == pinned["hash"]:
-        print(f"Added Rex for Windows build {pinned['build']} (the pinned build) to the Nix store:")
+    print()
+    if outcome == "pinned":
+        print(f"Added Rex for Windows {build_label(sources)}, the pinned build, to the Nix store:")
         print(f"  {store_path}")
         print("rex-wine can be built now.")
     else:
@@ -348,17 +536,36 @@ def main() -> None:
         print(f"""Added this Rex for Windows build to the Nix store:
   {store_path}
 
-It isn't the build this version of rex-wine pins (build {pinned["build"]}). Either
-update rex-wine to a version that pins it, or use it as it is:
-
+It isn't the build this version of rex-wine pins ({build_label(sources)}).""")
+        if outcome == "older":
+            history = history_url(flake_ref)
+            print(f"""
+To use the version of rex-wine that pinned it, find its commit ("update to
+build {given}") in the history of pkgs/rex-wine-app/sources.json{":" if history else "."}""")
+            if history:
+                print(f"  {history}")
+            print(f"""and pin your rex-wine input to it, e.g.
+  inputs.rex-wine.url = "{flake_ref}/<commit>";
+Not every build was pinned. Or use it with this version of rex-wine:""")
+        else:
+            print("Update rex-wine to a version that pins it, or use it as it is:")
+        print(f"""
   Home Manager:  programs.rex-wine.app.hash = "{exe_hash}";
   Package:       rex-wine.override {{ rex-wine-app = {override}; }}
 
-A build rex-wine wasn't tested with may need a newer Rex server, or may not
-work under Wine.""")
+A build rex-wine wasn't tested with may not work under Wine, and some of its
+features may need a newer Rex server.""")
     print()
     print("The store keeps it while something uses it. If it's garbage-collected, run")
     print(f"nix run {flake_ref}#fetch-app again.")
+
+
+def history_url(flake_ref: str) -> str | None:
+    """The GitHub page listing sources.json's history, for a github: flake reference."""
+    match = re.fullmatch(r"github:([\w.-]+)/([\w.-]+)(?:/[\w./-]+)?", flake_ref)
+    if not match:
+        return None
+    return f"https://github.com/{match[1]}/{match[2]}/commits/main/pkgs/rex-wine-app/sources.json"
 
 
 if __name__ == "__main__":

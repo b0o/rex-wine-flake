@@ -98,11 +98,15 @@ which case you're in:
 
 - **It's the pinned build.** You're done.
 
-- **It's a different build.** `fetch-app` still adds it to your Nix store and
-  prints its hash, but rex-wine won't use it on its own. If the signature
-  check passed, it's an official build, most likely a newer one. Either wait
-  for this flake to pin that build, or use it now by giving its hash to the
-  Home Manager module:
+- **It's a different build.** `fetch-app` says which build it is and whether
+  it's newer or older than the pinned one, and offers to download the pinned
+  build from the app's update feed instead (recommended), to keep the build
+  you gave it, or to cancel. Without a terminal, pass `--pinned` or `--as-is`
+  to choose.
+
+  For an older build, it explains how to use the version of this flake that
+  pinned it. To use a newer build before this flake pins it, give its hash to
+  the Home Manager module:
 
   ```nix
   programs.rex-wine.app.hash = "sha256-…";   # the hash fetch-app printed
@@ -116,7 +120,7 @@ which case you're in:
   }
   ```
 
-  A build newer than the pinned one hasn't been tested with rex-wine, and
+  A build other than the pinned one hasn't been tested with rex-wine, and
   there's no guarantee it works: some features may need a newer Rex server,
   or it may change something rex-wine relies on.
 
