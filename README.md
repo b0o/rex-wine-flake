@@ -339,9 +339,14 @@ repository.
 
 ## License
 
-- This repository: [MIT](LICENSE).
-- The Wine patches in
-  [`pkgs/wine-wayland-patched/patches`](pkgs/wine-wayland-patched/patches):
-  LGPL-2.1-or-later, like Wine.
-- Rex for Windows is proprietary software by Superlogical. It isn't included
-  here; this flake refers to it only by hash.
+This repository is licensed under the [MIT license](LICENSE).
+
+The Wine patches in
+[`pkgs/wine-wayland-patched/patches`](pkgs/wine-wayland-patched/patches) are
+licensed under LGPL-2.1-or-later, like Wine itself.
+
+Rex and Rex for Windows are proprietary software by Superlogical. They aren't
+included in this repository, which refers to the app only by its hash. Your
+use of Rex is subject to Superlogical's
+[End User License Agreement](https://www.superlogical.com/terms) and
+[Privacy Policy](https://www.superlogical.com/privacy).
