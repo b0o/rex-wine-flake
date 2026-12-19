@@ -41,7 +41,14 @@ in {
       type = types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.rex-wine;
       defaultText = literalExpression "rex-wine-flake.packages.\${system}.rex-wine";
-      description = "The rex-wine package; the options below override it.";
+      example = literalExpression "pkgs.rexWinePackages.rex-wine";
+      description = ''
+        The rex-wine package; the options below override it. The default is
+        built with this flake's nixpkgs, so your overlays and nixpkgs config
+        don't apply to it. To build it with yours, use the flake's overlay
+        and `pkgs.rexWinePackages.rex-wine`; your nixpkgs must then allow the
+        unfree `rexapp.exe`, `rex-wine-app` and `rex-wine`.
+      '';
     };
 
     finalPackage = mkOption {
@@ -81,11 +88,12 @@ in {
     };
 
     settings = mkOption {
-      type = types.attrsOf scalar;
+      type = types.attrsOf (types.either scalar (types.listOf types.str));
       default = {};
       example = {
         "client.label" = "laptop-wine";
         "win32.show_tray_icon" = true;
+        fallback_fonts = ["Noto Color Emoji" "Symbols Nerd Font"];
       };
       description = ''
         Rex for Windows settings (`section.key` names from the app's
@@ -94,7 +102,26 @@ in {
         them, so keep them to values that must be forced; use
         {option}`initialConfig` or config.ini for the rest. These override
         rex-wine's own forced settings (the tray is off), except that the
-        updater stays off.
+        updater stays off. Lists are passed as `[a, b]`.
+      '';
+    };
+
+    extraArgs = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      description = "More arguments for the app, before those given to `rex-wine`.";
+    };
+
+    environment = mkOption {
+      type = types.attrsOf types.str;
+      default = {};
+      example = {
+        DXVK_HUD = "fps";
+        DXVK_CONFIG = "dxgi.enableDummyCompositionSwapchain = True";
+      };
+      description = ''
+        Environment variables `rex-wine` sets, unless they're already set in
+        its environment.
       '';
     };
 
@@ -127,12 +154,20 @@ in {
       default = "bash";
       example = "nu";
       description = ''
-        The shell new terminals run, by its name on the Linux PATH. rex-wine
+        The shell new terminals run: a program name on the Linux PATH, without
+        arguments (see {option}`defaultShellArgs`). rex-wine
         makes it visible to the app as `<name>.exe`, lists it as a shell and
         forces `default_shell` to it. The Linux server runs it. null leaves
         `default_shell` to config.ini (then list its program in
         {option}`windowsCommands`).
       '';
+    };
+
+    defaultShellArgs = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["-l"];
+      description = "Arguments for {option}`defaultShell`.";
     };
 
     windowsCommands = mkOption {
@@ -172,7 +207,7 @@ in {
       '';
     };
 
-    serverSocket = mkOption {
+    socket = mkOption {
       type = types.nullOr types.str;
       default = null;
       example = "/run/rex/server.sock";
@@ -188,8 +223,8 @@ in {
       default = "dxvk";
       description = ''
         Direct3D 11 through DXVK (Vulkan), or Wine's own WineD3D (OpenGL),
-        which uses about ten times the CPU. REX_WINE_WINED3D=1 or 0 overrides
-        it for one start.
+        which uses about ten times the CPU. REX_WINE_RENDERER overrides it for
+        one start.
       '';
     };
 
@@ -199,7 +234,7 @@ in {
       description = ''
         Hide the maximized state from the app (with a normaliz.dll proxy), so
         a window the compositor maximizes lays out in its own size instead of
-        the whole monitor's. REX_WINE_SHOW_MAXIMIZED=1 or 0 overrides it for
+        the whole monitor's. REX_WINE_HIDE_MAXIMIZED=1 or 0 overrides it for
         one start.
       '';
     };
@@ -220,6 +255,37 @@ in {
       default = "-all";
       example = "+loaddll";
       description = "WINEDEBUG's default. A WINEDEBUG in the environment wins.";
+    };
+
+    desktopEntry = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Install a desktop entry for rex-wine.";
+      };
+      name = mkOption {
+        type = types.str;
+        default = "Rex (Windows)";
+        description = "The desktop entry's name.";
+      };
+      icon = mkOption {
+        type = types.either types.str types.path;
+        default = "rex-wine";
+        description = ''
+          The desktop entry's icon: a name from the icon theme, or a file.
+          "rex-wine" is the app's own icon, taken from it when it's built.
+        '';
+      };
+    };
+
+    fetchApp.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Install `rex-wine-fetch-app` from the same revision of this flake, to
+        add the pinned build (or another, see {option}`app.hash`) to the Nix
+        store again, e.g. after garbage collection.
+      '';
     };
 
     ssh.disableMultiplexing = mkOption {
@@ -254,19 +320,24 @@ in {
       default = null;
       example = literalExpression ''"''${config.xdg.stateHome}/rex-wine"'';
       description = ''
-        An absolute path for the Wine prefix, logs and state. null is
-        `$XDG_DATA_HOME/rex-wine`.
+        The directory for the Wine prefix, logs and state, as an absolute
+        path. null is `$XDG_DATA_HOME/rex-wine`.
       '';
     };
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
-        message = "programs.rex-wine is only available on x86_64-linux.";
-      }
-    ];
+    assertions =
+      [
+        {
+          assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+          message = "programs.rex-wine is only available on x86_64-linux.";
+        }
+      ]
+      ++ map (name: {
+        assertion = cfg.${name} == null || lib.hasPrefix "/" cfg.${name};
+        message = "programs.rex-wine.${name} must be an absolute path (~ and $HOME aren't expanded).";
+      }) ["dataDir" "appDir"];
 
     warnings =
       lib.optional (
@@ -284,8 +355,27 @@ in {
 
     programs.rex-wine.finalPackage = cfg.package.override {
       rex-wine-app = app;
-      inherit (cfg) dataDir driver settings appDir initialConfig windowsCommands defaultShell renderer hideMaximized bundledFonts wineDebug;
-      socket = cfg.serverSocket;
+      inherit
+        (cfg)
+        dataDir
+        driver
+        settings
+        extraArgs
+        environment
+        appDir
+        initialConfig
+        windowsCommands
+        defaultShell
+        defaultShellArgs
+        socket
+        renderer
+        hideMaximized
+        bundledFonts
+        wineDebug
+        ;
+      desktopEntry = cfg.desktopEntry.enable;
+      desktopName = cfg.desktopEntry.name;
+      inherit (cfg.desktopEntry) icon;
       palettes =
         lib.mapAttrs (_: p:
           if lib.isAttrs p && !lib.isDerivation p
@@ -294,7 +384,7 @@ in {
         cfg.palettes;
     };
 
-    home.packages = [cfg.finalPackage];
+    home.packages = [cfg.finalPackage] ++ lib.optional cfg.fetchApp.enable cfg.finalPackage.fetchApp;
 
     programs.ssh.includes = lib.mkIf cfg.ssh.disableMultiplexing (lib.mkBefore [cfg.ssh.configFile]);
   };
