@@ -6,29 +6,59 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+# Actions are pinned by commit; the comment names the release.
+permissions: {}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      # Only this job uses the binary cache. It never has the app or the feed
+      # secrets, and the jobs that do don't trust the cache.
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: rex-wine
+          # Only pull: the push step below sends the patched Wine and nothing
+          # else.
+          skipPush: true
       # Builds everything but the app itself (the launcher with a stand-in app),
       # and checks the Home Manager module.
       - run: nix flake check -L
+      # The patched Wine takes minutes to build; share it (it's LGPL, unlike
+      # the app). Its closure is Wine and nixpkgs only.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        name: Push the patched Wine to the binary cache
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          set -o pipefail
+          if [ -z "$CACHIX_AUTH_TOKEN" ]; then
+            echo "No CACHIX_AUTH_TOKEN; not pushing."
+            exit 0
+          fi
+          nix build --no-link --print-out-paths .#wine-wayland-patched | cachix push rex-wine
 
   # The real app is private: this needs the feed's address and the update key,
-  # which pull requests from forks don't get. Nothing here is uploaded to a
-  # cache or as an artifact; Rex for Windows must not be redistributed.
+  # which pull requests from forks don't get. Only the steps that use them see
+  # them. Nothing here is uploaded to a cache or as an artifact; Rex for
+  # Windows must not be redistributed.
   app:
     runs-on: ubuntu-latest
-    env:
-      REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
-      REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - id: secrets
+        env:
+          REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+          REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
         run: |
           if [ -n "$REX_WINE_FEED_URL" ] && [ -n "$REX_WINE_UPDATE_KEY" ]; then
             echo "available=true" >>"$GITHUB_OUTPUT"
@@ -36,11 +66,14 @@ jobs:
             echo "No feed secrets (e.g. a pull request from a fork); skipping the app build."
           fi
       - if: steps.secrets.outputs.available
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - if: steps.secrets.outputs.available
         name: The feed's host is nowhere in the history
+        env:
+          REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
         run: |
           host=$(sed -E 's|^[a-z]+://([^/:]+).*|\1|' <<<"$REX_WINE_FEED_URL")
           echo "::add-mask::$host"
@@ -49,8 +82,11 @@ jobs:
             exit 1
           fi
       - if: steps.secrets.outputs.available
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - if: steps.secrets.outputs.available
+        env:
+          REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
+          REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
         run: nix run .#update -- --fetch
       - if: steps.secrets.outputs.available
         run: nix build -L --no-link .#rex-wine
