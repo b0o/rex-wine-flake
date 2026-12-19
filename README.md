@@ -343,6 +343,7 @@ part in detail, along with measurements and testing notes.
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |
 | Wrong monitor or size | Run `rex-wine --stop` and start again. |
+| No window appears (seen on the first start after an update) | Run `rex-wine --stop` and start again. |
 | `ssh://` host: *exit status 0* | Turn off ssh connection sharing ([ssh](#ssh)). |
 | A setting won't change | It's forced by `settings` or `defaultShell`. |
 | Start over | `rex-wine --stop && rm -rf ~/.local/share/rex-wine/prefix` (this removes the app's settings unless `appDir` is set). |

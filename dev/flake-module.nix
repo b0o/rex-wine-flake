@@ -112,7 +112,11 @@
             defaultShellArgs = ["--login" "a b"];
             dataDir = "/home/test/rex-data";
             socket = "/run/test/rex.sock";
-            settings.fallback_fonts = ["A" "B C"];
+            settings = {
+              fallback_fonts = ["A" "B C"];
+              # Can't turn the updater back on.
+              "updates.check_frequency" = "daily";
+            };
             extraArgs = ["--extra"];
             environment.DXVK_HUD = "fps";
             desktopEntry.name = "Rex Test";
@@ -162,6 +166,8 @@
             grep -q -- '--config:default_shell=nu' $launcher
             grep -qF -- "'--config:shells.nu.command=nu --login \"a b\"'" $launcher
             grep -qF -- "'--config:fallback_fonts=[A, B C]'" $launcher
+            grep -qF -- "'--config:updates.check_frequency=manual'" $launcher
+            if grep -qF -- 'check_frequency=daily' $launcher; then exit 1; fi
             grep -qF -- "--extra" $launcher
             grep -qF -- 'export DXVK_HUD=fps' $launcher
             grep -qF -- '/run/test/rex.sock' $launcher

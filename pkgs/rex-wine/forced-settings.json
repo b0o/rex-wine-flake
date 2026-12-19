@@ -1,0 +1,20 @@
+{
+  "updater": {
+    "updates.check_frequency": "manual",
+    "updates.download_automatically": false,
+    "updates.install_automatically": false
+  },
+  "updaterOlderBuilds": {
+    "updates.check_automatically": false
+  },
+  "defaults": {
+    "win32.show_tray_icon": false,
+    "win32.minimize_to_tray_on_quit": false,
+    "shells.cmd.disabled": true,
+    "shells.powershell.disabled": true,
+    "shells.wsl.disabled": true,
+    "shells.cmd_admin.disabled": true,
+    "shells.powershell_admin.disabled": true,
+    "shells.wsl_admin.disabled": true
+  }
+}

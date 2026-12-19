@@ -90,21 +90,15 @@ let
   # Not an argument: callPackage would fill it with nixpkgs' (unpatched) wine.
   wine = wine-wayland-patched;
 
-  # Nix owns the version, and compositors often have no tray for the app.
-  baseSettings = {
-    "updates.check_automatically" = false;
-    "updates.download_automatically" = false;
-    "updates.install_automatically" = false;
-    "win32.show_tray_icon" = false;
-    "win32.minimize_to_tray_on_quit" = false;
-    # The server is Linux, so Windows shells can't start.
-    "shells.cmd.disabled" = true;
-    "shells.powershell.disabled" = true;
-    "shells.wsl.disabled" = true;
-    "shells.cmd_admin.disabled" = true;
-    "shells.powershell_admin.disabled" = true;
-    "shells.wsl_admin.disabled" = true;
-  };
+  # Settings rex-wine forces (forced-settings.json):
+  # - updater: Nix owns the version, so the updater is off, whatever
+  #   `settings` says. updaterOlderBuilds has keys older builds use instead,
+  #   which newer ones report as unknown.
+  # - defaults: compositors often have no tray for the app, and the server is
+  #   Linux, so Windows shells can't start. `settings` can change these.
+  # The update script fails on a new build whose own defaults lack any key of
+  # updater or defaults.
+  forced = lib.importJSON ./forced-settings.json;
   # The app splits a command into arguments the Windows way: quote those with
   # spaces or quotes.
   winQuote = a:
@@ -124,7 +118,7 @@ let
     then "[${lib.concatMapStringsSep ", " toValue v}]"
     else toString v;
   configFlags =
-    lib.mapAttrsToList (k: v: "--config:${k}=${toValue v}") (baseSettings // shellSettings // settings);
+    lib.mapAttrsToList (k: v: "--config:${k}=${toValue v}") (forced.defaults // shellSettings // settings // forced.updaterOlderBuilds // forced.updater);
 
   commands = lib.unique (windowsCommands ++ lib.optional (defaultShell != null) defaultShell);
 
