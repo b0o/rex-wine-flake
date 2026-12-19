@@ -316,6 +316,10 @@ let
           links+=("$WINEPREFIX/drive_c/windows/system32/$cmd.exe")
         else
           echo "rex-wine: $cmd isn't on PATH, so new sessions can't use it" >&2
+          # Keep a link from an earlier start: PATH may just be shorter now.
+          if [ -L "$WINEPREFIX/drive_c/windows/system32/$cmd.exe" ]; then
+            links+=("$WINEPREFIX/drive_c/windows/system32/$cmd.exe")
+          fi
         fi
       done
       if [ -f "$data/links" ]; then
@@ -420,7 +424,11 @@ let
   desktopItem = makeDesktopItem {
     name = "rex-wine";
     inherit desktopName;
-    icon = toString icon;
+    # A path is copied to the store.
+    icon =
+      if lib.isPath icon
+      then "${icon}"
+      else icon;
     genericName = "Terminal";
     comment = "Rex for Windows under Wine, using this machine's Rex server";
     exec = "rex-wine %U";
