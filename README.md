@@ -333,8 +333,9 @@ alpha's privacy:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). It covers the checks to run and the
-rules for keeping the alpha's private details out of the repository.
+See [CONTRIBUTING.md](CONTRIBUTING.md). It covers the checks to run, respecting
+Superlogical's copyright, and keeping the alpha's private details out of the
+repository.
 
 ## License
 

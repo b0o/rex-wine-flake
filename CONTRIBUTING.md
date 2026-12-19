@@ -44,6 +44,18 @@ of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
 - Keep the docs in step with the code. The README is for users; details go
   in [docs/](docs/).
 
+## Respecting Superlogical's copyright
+
+Rex and Rex for Windows are Superlogical's proprietary software. This rule
+always applies, during the private alpha and after it:
+
+- **Never redistribute the app or any other Superlogical intellectual
+  property.** No commit, cache, artifact or release may contain `rexapp.exe`,
+  anything built from it, or Superlogical's files, text or images (such as the
+  app's icon, its `default_config.ini` or its documentation). Only the patched
+  Wine goes to the binary cache. Refer to Superlogical's material by hash, or
+  link to it where Superlogical publishes it publicly.
+
 ## Keeping the alpha's private details out
 
 While Rex for Windows is a private alpha, its download links, the address of
@@ -60,9 +72,6 @@ published them, so this repository mustn't either.
   (`REX_WINE_FEED_URL`, `REX_WINE_UPDATE_KEY`), from CI secrets, or from the
   user's saved `feed-url`. Don't describe the feed address in more detail than
   the docs already do.
-- **Never redistribute the app.** No commit, cache, artifact or release may
-  contain `rexapp.exe` or anything built from it. Only the patched Wine goes
-  to the binary cache.
 - **Keep CI's logs and secrets safe**: give the secrets only to the steps
   that need them, never use `pull_request_target` or `workflow_run` with
   them, pin actions by commit, and print only build numbers and versions
@@ -70,7 +79,8 @@ published them, so this repository mustn't either.
 
 These rules exist only because of the private alpha. Once Rex for Windows is
 publicly available, they can be relaxed and the machinery behind them removed
-([ROADMAP.md](ROADMAP.md#lifespan)).
+([ROADMAP.md](ROADMAP.md#lifespan)): public download links can then go in the
+repository. The copyright rule above still applies.
 
 ## Build updates
 
