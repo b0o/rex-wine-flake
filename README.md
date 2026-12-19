@@ -143,11 +143,13 @@ Wine's prefix is in `~/.local/share/rex-wine`.
 
 ```nix
 # flake.nix
-inputs.rex-wine = {
-  url = "github:b0o/rex-wine-flake";
-  inputs.home-manager.follows = "home-manager";
-};
+inputs.rex-wine.url = "github:b0o/rex-wine-flake";
 ```
+
+You can also add `inputs.nixpkgs.follows = "nixpkgs"` to it. Nix then
+rebuilds the two patched Wine libraries against your Wine (about 80 seconds),
+provided the patches still apply to it, and the
+[binary cache](#binary-cache-optional) no longer helps.
 
 ```nix
 # Home Manager configuration
@@ -163,10 +165,6 @@ inputs.rex-wine = {
 
 This installs the `rex-wine` command and a "Rex (Windows)" desktop entry. The
 window's app ID is `rexapp.exe`. See [Options](#options) for the rest.
-
-You can also set `inputs.nixpkgs.follows = "nixpkgs"`. Nix then rebuilds the
-two patched Wine libraries against your Wine (about 80 seconds), provided the
-patches still apply to it.
 
 ### As a package or overlay
 
@@ -209,16 +207,18 @@ Under `programs.rex-wine`:
 | `settings` | `{}` | App settings forced on every start, e.g. `{ "client.label" = "laptop"; }`. These override `config.ini` and the Settings page. |
 | `initialConfig` | vsync off | Contents of `config.ini` if none exists yet. Written once. |
 | `appDir` | `null` | Keep the app's folder outside the prefix, e.g. `"${config.xdg.configHome}/rex-wine"`. |
+| `dataDir` | `null` | Absolute path for the Wine prefix, logs and state. Defaults to `$XDG_DATA_HOME/rex-wine`. |
 | `palettes` | `{}` | Color palettes, as attribute sets of palette keys, ini text or paths. |
 | `serverSocket` | `null` | Rex server socket. Defaults to `$XDG_RUNTIME_DIR/rex/server.sock`. |
 | `renderer` | `"dxvk"` | `"dxvk"` (Vulkan) or `"wined3d"` (OpenGL, much slower). |
 | `hideMaximized` | `true` | Hide the maximized state from the app, so it fits its window rather than the whole monitor. |
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
-| `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. |
+| `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. See [ssh](#ssh). |
 | `app.hash`, `app.version` | `null` | Use a build other than the pinned one ([Which build you get](#which-build-you-get)). |
 
-`package` and the read-only `finalPackage` are also available.
+`package`, and the read-only `finalPackage` and `ssh.configFile`, are also
+available.
 
 The launcher always turns off the app's updater, hides the Windows shells
 (cmd, PowerShell, WSL) and turns off the tray icon. The tray can be turned
@@ -245,10 +245,27 @@ These environment variables override one start:
 | `REX_WINE_WINED3D` | `1` for WineD3D, `0` for DXVK |
 | `REX_WINE_SHOW_MAXIMIZED` | `1` to show the maximized state, `0` to hide it |
 
-### ssh without Home Manager
+### ssh
 
-If you maintain `~/.ssh/config` yourself and use `ControlMaster`, add this at
-the top so `ssh://` hosts work:
+The app's SSH tunnels to `ssh://` hosts exit at once when ssh shares
+connections (`ControlMaster`). `ssh.disableMultiplexing` adds an `Include` of
+`ssh.configFile`, a block that turns sharing off for ssh started from Wine, at
+the top of `programs.ssh.includes`.
+
+If you set `programs.ssh.includes` with `lib.mkForce`, that include is
+dropped, and the module warns you. Add the file to your list yourself, before
+any block that sets `ControlMaster`:
+
+```nix
+programs.ssh.includes = lib.mkForce [
+  config.programs.rex-wine.ssh.configFile
+  # …
+];
+```
+
+Without Home Manager, the package's `sshConfig` attribute is the same file
+(`rex-wine.sshConfig`); include it, or add this at the top of
+`~/.ssh/config`:
 
 ```text
 Match exec "test -n \"$WINEPREFIX\""
@@ -313,7 +330,7 @@ part in detail, along with measurements and testing notes.
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |
 | Wrong monitor or size | Run `rex-wine --stop` and start again. |
-| `ssh://` host: *exit status 0* | Turn off ssh connection sharing (`ssh.disableMultiplexing`). |
+| `ssh://` host: *exit status 0* | Turn off ssh connection sharing ([ssh](#ssh)). |
 | A setting won't change | It's forced by `settings` or `defaultShell`. |
 | Start over | `rex-wine --stop && rm -rf ~/.local/share/rex-wine/prefix` (this removes the app's settings unless `appDir` is set). |
 

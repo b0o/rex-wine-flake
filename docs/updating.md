@@ -166,6 +166,19 @@ monitors, as in [the write-up, §15](rex-windows-under-wine.md#15-testing-techni
 Wine's prefix is updated (`wineboot -u`) on the first start after Wine
 changes, so users see a short delay once.
 
+## Development inputs
+
+Home Manager (for its check) and git-hooks.nix (the linters) are inputs of
+`dev/flake.nix`, locked in `dev/flake.lock`, so users don't lock them. Update
+them with `nix flake update --flake ./dev`. Its `nixpkgs` only supplies the
+linters; keep it on the same revision as the main lock to avoid a second
+nixpkgs:
+
+```sh
+nix flake update --flake ./dev \
+  --override-input nixpkgs "github:nixos/nixpkgs/$(jq -r .nodes.nixpkgs.locked.rev flake.lock)"
+```
+
 ## Development
 
 `nix develop` provides ruff, ty and a Python with the scripts' libraries, and

@@ -32,7 +32,13 @@ of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
 
   Every file is also checked for merge-conflict markers, large files, valid
   JSON, YAML and TOML, a final newline and trailing whitespace (patches
-  excepted). The hooks are configured in `flake.nix`.
+  excepted). The hooks are configured in `dev/flake-module.nix`.
+
+- The development tools are inputs of the `dev/` flake, with their own lock
+  file, so users of this flake only lock `nixpkgs` and `flake-parts` (a
+  check enforces this). Add development inputs to `dev/flake.nix`, not to
+  `flake.nix`; the checks, the dev shell and the formatter are in
+  `dev/flake-module.nix`.
 
 - Use [conventional commits](https://www.conventionalcommits.org/), e.g.
   `fix(launcher): …` or `docs(readme): …`.
