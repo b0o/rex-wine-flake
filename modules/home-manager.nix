@@ -80,12 +80,13 @@ in {
     };
 
     driver = mkOption {
-      type = types.enum ["wayland" "x11"];
-      default = "wayland";
+      type = types.enum ["auto" "wayland" "x11"];
+      default = "auto";
       description = ''
         Wine's display driver: Wine's native Wayland driver (patched for
-        several monitors and virtual keyboards), or X11 through Xwayland.
-        REX_WINE_DRIVER overrides it for one start.
+        several monitors and virtual keyboards), or X11. "auto" uses Wayland
+        when WAYLAND_DISPLAY is set, and X11 otherwise. REX_WINE_DRIVER
+        overrides it for one start.
       '';
     };
 

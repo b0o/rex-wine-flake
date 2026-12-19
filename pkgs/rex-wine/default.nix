@@ -28,9 +28,10 @@
   rex-unix-exec,
   # Forced settings, as { "section.key" = value; }.
   settings ? {},
-  # Wine's display driver: "wayland" (native) or "x11" (through Xwayland).
-  # REX_WINE_DRIVER overrides it for one start.
-  driver ? "wayland",
+  # Wine's display driver: "wayland" (native), "x11", or "auto" (Wayland when
+  # WAYLAND_DISPLAY is set, otherwise X11 when DISPLAY is). REX_WINE_DRIVER
+  # overrides it for one start.
+  driver ? "auto",
   # A directory outside the prefix to keep the app's own folder (config.ini and
   # the rest) in. The launcher links the prefix's folder to it on every start.
   appDir ? null,
@@ -63,7 +64,7 @@
   # without fonts named in config.ini, the app draws no text at all.
   bundledFonts ? true,
 }:
-assert lib.elem driver ["x11" "wayland"];
+assert lib.elem driver ["auto" "x11" "wayland"];
 assert lib.elem renderer ["dxvk" "wined3d"];
 let
   app = rex-wine-app;
@@ -174,13 +175,34 @@ let
 
       mkdir -p "$data"
 
-      # Without DISPLAY, Wine uses its Wayland driver.
       driver=''${REX_WINE_DRIVER:-${driver}}
+      if [ "$driver" = auto ]; then
+        if [ -n "''${WAYLAND_DISPLAY-}" ]; then
+          driver=wayland
+        elif [ -n "''${DISPLAY-}" ]; then
+          driver=x11
+        else
+          echo "rex-wine: no Wayland or X11 display found (WAYLAND_DISPLAY and DISPLAY are unset)" >&2
+          exit 1
+        fi
+      fi
       case $driver in
-      x11) ;;
-      wayland) unset DISPLAY ;;
+      x11)
+        if [ -z "''${DISPLAY-}" ]; then
+          echo "rex-wine: the x11 driver needs DISPLAY" >&2
+          exit 1
+        fi
+        ;;
+      wayland)
+        if [ -z "''${WAYLAND_DISPLAY-}" ]; then
+          echo "rex-wine: the wayland driver needs WAYLAND_DISPLAY" >&2
+          exit 1
+        fi
+        # Without DISPLAY, Wine uses its Wayland driver.
+        unset DISPLAY
+        ;;
       *)
-        echo "rex-wine: REX_WINE_DRIVER must be x11 or wayland" >&2
+        echo "rex-wine: REX_WINE_DRIVER must be auto, wayland or x11" >&2
         exit 1
         ;;
       esac

@@ -736,7 +736,8 @@ Facts that make this safe and some limits:
 
 Defaults that proved right and are built in: DXVK, the updater off, the
 Windows shells disabled, the tray off, and (seeded into a new `config.ini`)
-vsync off. The display driver defaults to Wayland, the tested path.
+vsync off. The display driver is chosen from the session (`auto`): Wayland,
+the tested path, when `WAYLAND_DISPLAY` is set, otherwise X11.
 
 Requirements: a running Linux Rex server new enough for the pinned build,
 working Vulkan drivers for DXVK, and optionally `ntsync`. The app is 64-bit;

@@ -27,7 +27,7 @@ Linux server; the Windows app only provides the interface.
   [`sources.json`](pkgs/rex-wine-app/sources.json). See
   [Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation.md).
 - Vulkan drivers, for DXVK.
-- A Wayland compositor, or X11 with `driver = "x11"`.
+- A Wayland compositor or an X11 session.
 - Access to the Rex for Windows alpha (see below).
 
 ## Installation
@@ -105,7 +105,7 @@ Under `programs.rex-wine`:
 | --- | --- | --- |
 | `defaultShell` | `"bash"` | Shell for new terminals, by name on your `PATH`. Forces the app's `default_shell`; `null` leaves it to `config.ini`. |
 | `windowsCommands` | `[]` | Other programs `config.ini` uses as shells. The app only starts shells it can see, so these are linked into the prefix. |
-| `driver` | `"wayland"` | `"wayland"` (patched) or `"x11"` (through Xwayland). |
+| `driver` | `"auto"` | `"wayland"` (patched), `"x11"`, or `"auto"`: Wayland when `WAYLAND_DISPLAY` is set, otherwise X11. |
 | `settings` | `{}` | App settings forced on every start, e.g. `{ "client.label" = "laptop"; }`. These override `config.ini` and the Settings page. |
 | `initialConfig` | vsync off | Contents of `config.ini` if none exists yet. Written once. |
 | `appDir` | `null` | Keep the app's folder outside the prefix, e.g. `"${config.xdg.configHome}/rex-wine"`. |
@@ -140,7 +140,7 @@ These environment variables override one start:
 
 | Variable | Values |
 | --- | --- |
-| `REX_WINE_DRIVER` | `wayland`, `x11` |
+| `REX_WINE_DRIVER` | `auto`, `wayland`, `x11` |
 | `REX_WINE_SOCKET` | path to the server socket |
 | `REX_WINE_WINED3D` | `1` for WineD3D, `0` for DXVK |
 | `REX_WINE_SHOW_MAXIMIZED` | `1` to show the maximized state, `0` to hide it |
