@@ -6,7 +6,9 @@ flake input.
 
 ## Rex for Windows builds
 
-The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build:
+The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build.
+Its top-level fields describe the pinned build, and `history` lists every
+other build seen, newest first, with the same fields (except `channel`):
 
 | Field | Meaning |
 | --- | --- |
@@ -19,9 +21,16 @@ The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build:
 | `fullVersion` | The version in the [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows) entry that names the build (e.g. `0.1.1-preview.59`). |
 | `released` | When the feed published the build, in UTC. |
 
+The history lets `fetch-app` recognise any known build by its hash, and find
+the feed address in it by its `feedTag`. Each update records every new build
+since the pinned one, not just the newest. `nix run .#update -- --backfill`
+records every build the feed still lists that the history lacks (the feed
+keeps about the last 15); merge such a pull request yourself, as `automerge`
+only accepts newer builds.
+
 The update script also writes `.github/badges/rex-wine-app.json`, which the
 README's badge reads through shields.io (e.g. *0.1.1-preview.59 (Dec 18)*).
-It doesn't pin a build until the changelog lists it.
+It doesn't add a build until the changelog lists it.
 
 The feed's address, the download links and Superlogical's update key are
 private and are never committed. The update script reads them from the
@@ -54,8 +63,10 @@ and never the pull request's checkout, that:
   the repository's owner, against `main`, isn't a draft, and is up to date
   with `main`;
 - it changes only `sources.json` and the badge; `sources.json` has the
-  expected keys and formats, the same channel, a newer build, a new hash, and
-  a server and release date that aren't older; the badge matches it exactly;
+  expected keys and formats and the same channel; every build `main` records
+  is still there, unchanged; the new pinned build is newer, and any other new
+  builds in `history` come between it and the old one; the badge matches it
+  exactly;
 - its title names that build, and no review requests changes.
 
 If any of that fails, it leaves the pull request for you. Then review the

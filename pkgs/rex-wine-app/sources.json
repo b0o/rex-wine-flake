@@ -7,5 +7,147 @@
   "signature": "lK+O6zucspwsIq9ngeursTfSM8lyefLwI17c4rQvEaYDU/sChi0il1jNQqbVZMl6MOdavvimSpyLmVeWHwjfDA==",
   "feedTag": "271217ca75ce4c4fc28213f610ab47384dbcbdfe2448bcc1cd2ae6d2eac634ef",
   "fullVersion": "0.1.1-preview.59",
-  "released": "2026-12-18T20:46:17Z"
+  "released": "2026-12-18T20:46:17Z",
+  "history": [
+    {
+      "build": 822,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-q2N6YSoCBM1kS8p/5koFcDhSrkKYHIcjB+Zf4mcK/zM=",
+      "signature": "2ej1d4PR8ZnOfWdHgKT0UWAIMPVEq0ZJMAg+Ma6n21QICcjZ4jBy34frddqHoeLXVxfmQ4baXTJw5GdRxQSEAw==",
+      "feedTag": "e1f9cb33374fe507a082546c4c4a0b2e52c2575933ec427385ea573165c574d9",
+      "fullVersion": "0.1.1-preview.58",
+      "released": "2026-12-16T20:02:43Z"
+    },
+    {
+      "build": 806,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-Ap9wmDyIsJ70C4jsv1uI6OzwlMIYzHjTmxErxJH91fU=",
+      "signature": "sjBIrUVgKNZuGjJMUjh4EsKJA5/0HVTVCFqzclSg0JR07wxUuikdCZHetwW3tYeUMtT9lBJesbd2lZtmS9E2AA==",
+      "feedTag": "1b7f84a1cc10840d8659d9a9997789b491cf4ed2062155f73fbca97bd7511309",
+      "fullVersion": "0.1.1-preview.57",
+      "released": "2026-12-15T18:01:31Z"
+    },
+    {
+      "build": 776,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-5wGz5gMwEIYG+T0hzyX4+2IXGhZSVz9jDKFCMHstX6I=",
+      "signature": "YTJjFx4LysH05VSDGqF+A6SbF7CHoKgpW1r8wVk3R/6HquLZ422xzexiq46oFZEB2qSZZYZ3+/TfiSiaQqzGAg==",
+      "feedTag": "b9e4cb9eb8da94719966c637ff689b3d3ee4105c47bd276319ec25cb083f6b26",
+      "fullVersion": "0.1.1-preview.56",
+      "released": "2026-12-14T17:21:40Z"
+    },
+    {
+      "build": 760,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-gTHQNCzvwkNXKEWHToCt5fTYNJPvz1PvaGzEPzvUrvc=",
+      "signature": "We6iWoMW1dHlc49tSroy76LlCKy+5wzj9XXPQDlTyVq8QPFRTdM0SaS29fWxQ8o+KE7iFo/D6wMwjwro/ctYAA==",
+      "feedTag": "363bf90584b8f2a390a99b3a8d02c482a123663e35ac89cf4a7324039066a85d",
+      "fullVersion": "0.1.1-preview.55",
+      "released": "2026-12-11T20:31:18Z"
+    },
+    {
+      "build": 743,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.3",
+      "hash": "sha256-nmT0P40oY7AYAQarcMiTlGoSuOVDs4b+4k+TYmT4OsQ=",
+      "signature": "axU/i+s6ogHtWZa9MOutSal3hJefybCktRD3UXmbjNpKRvWBFl1FTaJgs7LSXb8i1ge9+u96SQqkC1dF2DR1Bg==",
+      "feedTag": "a10a97b7e6b32acaf358be1708cbebd4d1101a49e7e12aaa46dc8b89e1ab0088",
+      "fullVersion": "0.1.1-preview.54",
+      "released": "2026-12-10T22:07:43Z"
+    },
+    {
+      "build": 720,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.2",
+      "hash": "sha256-tPK00t+gpsTDvcaWRVz0WwqtS8R/nrsbOTCWWxAotSU=",
+      "signature": "bCPr38n8I7hZ65dTbYd9AOxMPJtjj7l4VenNKyCSmSgGmXrgnIjaX/bp7QMYTMsc7rKOlvdbfcCLfUFQOqQoBA==",
+      "feedTag": "9731cd9a8abada1bf6e7bc4d44b92e7b4583635421b1b2ffa0f17d1106902c47",
+      "fullVersion": "0.1.1-preview.53",
+      "released": "2026-12-09T21:55:53Z"
+    },
+    {
+      "build": 701,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.2",
+      "hash": "sha256-tAV4cJUu7bE7A97sqsoOyn5SDJXI71UaON7TjbFfqIU=",
+      "signature": "srAe/ZsQTWzCpdJouqllzUsX++STJrw6Vv9myYumk5YenaeTypvmHVCfxC2qxWlb6JAGdR1F7Gc4w5Q0VhnDCA==",
+      "feedTag": "2e6b3e029a7e0c82554239f866fd59f86faf71e6fccf2434a6d83589dc8ab63f",
+      "fullVersion": "0.1.1-preview.52",
+      "released": "2026-12-08T19:42:02Z"
+    },
+    {
+      "build": 671,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.1",
+      "hash": "sha256-aRtSaVs1zQuB+tBSD8J9Vkjzw5uu08O7WM44pbbP3l0=",
+      "signature": "46LjKHIFh8+M/3Ts+yEq9LMT+vaUoOKjvTSDSP6BnEu8M2PPqy5aielk+219snSVvB4t4qUiQocU14tXcok7AA==",
+      "feedTag": "4cb75c1019f262fb54386a1dfd370061eae298206eefedac0bc90ba090ee2b84",
+      "fullVersion": "0.1.1-preview.51",
+      "released": "2026-12-07T18:31:40Z"
+    },
+    {
+      "build": 650,
+      "version": "0.1.1",
+      "server": "1.0.2-preview.1",
+      "hash": "sha256-0G4s9437tmNimHHX0zMcFsi2Ikdpp2ONf8gDl00SA6A=",
+      "signature": "YCq7s5HASI5ZhM+2AxAbq3+lnqWaqlBf1PgqSOhk44KJva9HZO5eOCWFBvJ/ka4dYasNco5VpI1W8e74fTfsBQ==",
+      "feedTag": "5c887928b50370da5ce56f6b1b175d9a02ac7da2d8f665215c95ea01ebcb193d",
+      "fullVersion": "0.1.1-preview.50",
+      "released": "2026-12-05T00:26:49Z"
+    },
+    {
+      "build": 633,
+      "version": "0.1.1",
+      "server": "1.0.1-preview.1",
+      "hash": "sha256-VJ+UOZgqjtWk9R9kJzstORwB6qTjmX4AP9LvBaR9nJM=",
+      "signature": "KQi9V9ZY/Ej4WuWeG3EH4s22+ZAyDSFax7EGzMlrXg1SfKyt0xN6udZjhHq8W7hwxy+S1UFZtbDgSKwsO48QAw==",
+      "feedTag": "aee251032c9999908c8a009c696d05ca693a2de6195d488b96a0c66cae1465c4",
+      "fullVersion": "0.1.1-preview.49",
+      "released": "2026-12-03T20:13:08Z"
+    },
+    {
+      "build": 611,
+      "version": "0.1.1",
+      "server": "1.0.0-preview.1",
+      "hash": "sha256-5YqdoMI8SzPWbQTebPVZtnlL01m71yGqcmroMgnMGwo=",
+      "signature": "S2btDg7vQlA4nls1Nclf3HDK/8eZM7l1JKWw/rNywcQEInyHQQ9hBJ9zUTdshhm/FdxMtnoTbdYzkVvj1uX+Bg==",
+      "feedTag": "44f23b3a0e52e9d5065f511edf635c22ca6d3a4cd4a7e979a64e1dd88e4663e9",
+      "fullVersion": "0.1.1-preview.48",
+      "released": "2026-12-02T22:04:08Z"
+    },
+    {
+      "build": 568,
+      "version": "0.1.1",
+      "server": "0.1.0-preview.27",
+      "hash": "sha256-uG2sBsLyqVnTxHpUY86Umz4daDMH/lrO8eeePb29QUo=",
+      "signature": "VhTAgMxsbDUaXo+NRl5pdTvNKagWZ0LgC481MHirMGRs/KTUrTtuGJnEGwqxHKJJZWyPxJTV92d5DkdErai3BQ==",
+      "feedTag": "5e88396a2f4aa626a46b5488e231f7a4998152c7589fd63bf83f18f321ab7122",
+      "fullVersion": "0.1.1-preview.46",
+      "released": "2026-12-01T21:59:54Z"
+    },
+    {
+      "build": 558,
+      "version": "0.1.1",
+      "server": "0.1.0-preview.26",
+      "hash": "sha256-WWmshETgkqiL07DIb+hFta9xTLvXgsFyDEBjdrSmSK0=",
+      "signature": "uqJFNOY5n8HIKWvIabv3yG+7YQW8stzqBjkNzc4MCEd42dIH/mQC4k9O89Yb4dqSkOUxbEEKveG8E0wvdWczDQ==",
+      "feedTag": "abd75d8ec7a0bbfb6167977668c0027a78d8050d15d999eafd46cbbd93279cb6",
+      "fullVersion": "0.1.1-preview.45",
+      "released": "2026-12-01T16:29:57Z"
+    },
+    {
+      "build": 551,
+      "version": "0.1.1",
+      "server": "0.1.0-preview.25",
+      "hash": "sha256-jc3afpRwEGT2osuizK0Kyhzvuvm4NknfOWnwEttrBW4=",
+      "signature": "scZVmhRXmIfKNahGJcDSUQjuSSxpswgQ4RYG3oaNlvbkkBejbcTsyrA+vh4bjA1GmVgoCXRBN8qMhZfu1N+2DA==",
+      "feedTag": "24334203a5f773613d60e52a5102a12003ac90a544d0592565d082c9ab014c35",
+      "fullVersion": "0.1.1-preview.44",
+      "released": "2026-11-30T16:46:58Z"
+    }
+  ]
 }

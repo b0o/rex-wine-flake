@@ -44,8 +44,9 @@ BRANCH = "update/rex-wine-app"
 SOURCES = "pkgs/rex-wine-app/sources.json"
 BADGE = ".github/badges/rex-wine-app.json"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-KEYS = {
-    "channel",
+# A build's fields; the pinned build's are at the top level, after "channel",
+# and every other known build's are in "history".
+ENTRY_KEYS = {
     "build",
     "version",
     "server",
@@ -55,6 +56,7 @@ KEYS = {
     "fullVersion",
     "released",
 }
+KEYS = {"channel", "history"} | ENTRY_KEYS
 REQUIRED_CHECKS = {"check", "app"}
 GITHUB_ACTIONS_APP = 15368
 COPILOT = {"copilot-pull-request-reviewer[bot]", "Copilot"}
@@ -129,51 +131,93 @@ def semver(version: str) -> tuple:
     return (core, 0, ids)
 
 
-def check_sources(new: dict, old: dict) -> int:
-    """Check the new sources.json against the default branch's; its build."""
-    if set(new) != KEYS:
-        skip(f"{SOURCES} has unexpected keys")
-    if new["channel"] != old.get("channel"):
-        skip("the channel changed")
-    build = new["build"]
-    if not isinstance(build, int) or isinstance(build, bool) or build <= old.get("build", 0):
-        skip("the build isn't newer than the pinned one")
+def check_entry(entry: object) -> dict:
+    """Check one build's fields; the entry."""
+    if not isinstance(entry, dict) or set(entry) != ENTRY_KEYS:
+        skip("a build has unexpected keys")
+    build = entry["build"]
+    if not isinstance(build, int) or isinstance(build, bool) or not 0 < build < 10**9:
+        skip("a build number is malformed")
     for key, pattern in (
         ("version", VERSION),
         ("server", VERSION),
         ("hash", HASH),
         ("signature", SIGNATURE),
         ("feedTag", FEED_TAG),
+        ("fullVersion", VERSION),
+        ("released", RELEASED),
     ):
-        if not isinstance(new[key], str) or not pattern.fullmatch(new[key]):
-            skip(f"{key} is malformed")
-    if new["hash"] == old.get("hash"):
-        skip("the hash didn't change")
-    if semver(new["server"]) < semver(old.get("server", "0.0.0")):
-        skip("the Rex release it was built from is older than the pinned one's")
-    full = new["fullVersion"]
-    if not isinstance(full, str) or not VERSION.fullmatch(full):
-        skip("fullVersion is malformed")
-    if full != new["version"] and not full.startswith(new["version"] + "-"):
-        skip("fullVersion doesn't start with version")
-    if not isinstance(new["released"], str) or not RELEASED.fullmatch(new["released"]):
-        skip("released is malformed")
+        if not isinstance(entry[key], str) or not pattern.fullmatch(entry[key]):
+            skip(f"build {build}'s {key} is malformed")
+    full = entry["fullVersion"]
+    if full != entry["version"] and not full.startswith(entry["version"] + "-"):
+        skip(f"build {build}'s fullVersion doesn't start with its version")
+    semver(entry["server"])
     try:
-        released = datetime.datetime.strptime(new["released"], "%Y-%m-%dT%H:%M:%S%z")
+        released = datetime.datetime.strptime(entry["released"], "%Y-%m-%dT%H:%M:%S%z")
     except ValueError:
-        skip("released isn't a date")
+        skip(f"build {build}'s release date isn't a date")
     if released > datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1):
-        skip("released is in the future")
-    if "released" in old and new["released"] < old["released"]:
+        skip(f"build {build}'s release date is in the future")
+    return entry
+
+
+def known_builds(sources: dict) -> dict[int, dict]:
+    """Every build a sources.json records, by build number."""
+    history = sources.get("history", [])
+    known = {e["build"]: e for e in history if isinstance(e, dict) and "build" in e}
+    known[sources["build"]] = {k: sources[k] for k in ENTRY_KEYS if k in sources}
+    return known
+
+
+def check_sources(new: dict, old: dict) -> int:
+    """Check the new sources.json against the default branch's; its build.
+
+    The pull request may only add builds: every build the default branch
+    records stays exactly as it is, the new pinned build is newer than the old
+    one, and any other new builds come between the two.
+    """
+    if set(new) != KEYS:
+        skip(f"{SOURCES} has unexpected keys")
+    if new["channel"] != old.get("channel"):
+        skip("the channel changed")
+    pinned = check_entry({k: new[k] for k in ENTRY_KEYS})
+    history = new["history"]
+    if not isinstance(history, list):
+        skip("history isn't a list")
+    builds = [check_entry(e)["build"] for e in history]
+    if builds != sorted(builds, reverse=True) or len(set(builds)) != len(builds):
+        skip("history isn't in order, newest first, or repeats a build")
+    if builds and builds[0] >= pinned["build"]:
+        skip("history has a build at least as new as the pinned one")
+
+    old_pinned = old.get("build", 0)
+    if pinned["build"] <= old_pinned:
+        skip("the build isn't newer than the pinned one")
+    old_known = known_builds(old)
+    new_known = {e["build"]: e for e in history}
+    if missing := set(old_known) - set(new_known):
+        skip(f"history drops builds: {', '.join(map(str, sorted(missing)))}")
+    for build, entry in new_known.items():
+        if build in old_known:
+            if entry != old_known[build]:
+                skip(f"build {build} changed")
+        elif not old_pinned < build < pinned["build"]:
+            skip(f"build {build} isn't between the old and the new pinned build")
+    hashes = [e["hash"] for e in [pinned, *history]]
+    if len(set(hashes)) != len(hashes):
+        skip("two builds have the same hash")
+
+    if semver(pinned["server"]) < semver(old.get("server", "0.0.0")):
+        skip("the Rex release it was built from is older than the pinned one's")
+    if "released" in old and pinned["released"] < old["released"]:
         skip("released is older than the pinned build's")
-    return build
+    return pinned["build"]
 
 
 def badge(full_version: str, released: datetime.datetime) -> str:
     """The badge file's contents. Keep in sync with scripts/update.py."""
-    month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
-        released.month - 1
-    ]
+    month = MONTHS[released.month - 1]
     message = f"{full_version} ({month} {released.day})"
     value = {"schemaVersion": 1, "label": "Rex Windows client", "message": message, "color": "blue"}
     return json.dumps(value, indent=2) + "\n"

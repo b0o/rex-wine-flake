@@ -14,7 +14,13 @@ following hold; otherwise request changes and say which check failed.
 - The pull request changes only those two files.
 - `sources.json` is valid JSON with exactly these keys: `channel`, `build`,
   `version`, `server`, `hash`, `signature`, `feedTag`, `fullVersion`,
-  `released`.
+  `released`, `history`. The top-level fields describe the pinned build.
+- `history` lists every other known build, newest first, each with exactly
+  the keys `build`, `version`, `server`, `hash`, `signature`, `feedTag`,
+  `fullVersion` and `released`, in the formats below. Every entry the base
+  branch has (including the base branch's pinned build) is still there,
+  unchanged. New entries are builds between the base branch's pinned build
+  and the new one. No two builds share a hash.
 - `channel` is unchanged from the base branch.
 - `build` is an integer greater than on the base branch.
 - `version` and `server` are release versions such as `0.1.1` or
