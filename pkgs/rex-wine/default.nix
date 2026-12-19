@@ -1,0 +1,360 @@
+# Rex for Windows under Wine, using the native Linux Rex server instead of the
+# Windows server it bundles.
+#
+# `rex-wine` keeps a Wine prefix under $XDG_DATA_HOME/rex-wine in step with
+# this Wine and DXVK, links in the helpers (bridge, normaliz.dll proxy,
+# ssh.exe, shells), starts the bridge, then the app, and stops Wine when the
+# last app window closes.
+#
+# `settings` are Rex config keys (as in the app's default_config.ini, with
+# `section.key` names) passed as --config: flags on every start, so they win
+# over the app's own config.ini, which stays the app's to write.
+{
+  lib,
+  writeShellApplication,
+  writeText,
+  makeDesktopItem,
+  symlinkJoin,
+  coreutils,
+  procps,
+  dxvk,
+  fontconfig,
+  cascadia-code,
+  inter,
+  wine-wayland-patched,
+  rex-wine-app,
+  rex-bridge,
+  rex-normaliz-proxy,
+  rex-unix-exec,
+  # Forced settings, as { "section.key" = value; }.
+  settings ? {},
+  # Wine's display driver: "wayland" (native) or "x11" (through Xwayland).
+  # REX_WINE_DRIVER overrides it for one start.
+  driver ? "wayland",
+  # A directory outside the prefix to keep the app's own folder (config.ini and
+  # the rest) in. The launcher links the prefix's folder to it on every start.
+  appDir ? null,
+  # config.ini's contents when there is none yet; the app owns it afterwards.
+  initialConfig ? builtins.readFile ./initial-config.ini,
+  # Color palettes to install, as { name = "file contents" or a path; }.
+  palettes ? {},
+  # Linux programs made visible to the app as C:\windows\system32\<name>.exe.
+  # Before it creates a session or window, the app checks on the Windows side
+  # that the shell's program exists, and falls back to powershell.exe (which
+  # the Linux server can't run) when it doesn't. The session itself runs the
+  # program on the server, by name.
+  windowsCommands ? [],
+  # A shell (by its name on PATH) to link, list and use for new terminals;
+  # null leaves default_shell to config.ini.
+  defaultShell ? "bash",
+  # The Linux Rex server's socket; null is $XDG_RUNTIME_DIR/rex/server.sock.
+  # REX_WINE_SOCKET overrides it for one start.
+  socket ? null,
+  # "dxvk" (Direct3D 11 on Vulkan) or "wined3d" (Wine's, on OpenGL).
+  # REX_WINE_WINED3D=1 or 0 overrides it for one start.
+  renderer ? "dxvk",
+  # Use the normaliz.dll proxy that hides the maximized state from the app.
+  # REX_WINE_SHOW_MAXIMIZED=1 or 0 overrides it for one start.
+  hideMaximized ? true,
+  # WINEDEBUG's default.
+  wineDebug ? "-all",
+  # Make the app's default fonts available: Cascadia Mono for terminals, and
+  # Inter Variable in place of Segoe UI (which isn't free). Without them, and
+  # without fonts named in config.ini, the app draws no text at all.
+  bundledFonts ? true,
+}:
+assert lib.elem driver ["x11" "wayland"];
+assert lib.elem renderer ["dxvk" "wined3d"];
+let
+  app = rex-wine-app;
+  # Not an argument: callPackage would fill it with nixpkgs' (unpatched) wine.
+  wine = wine-wayland-patched;
+
+  # Nix owns the version, and compositors often have no tray for the app.
+  baseSettings = {
+    "updates.check_automatically" = false;
+    "updates.download_automatically" = false;
+    "updates.install_automatically" = false;
+    "win32.show_tray_icon" = false;
+    "win32.minimize_to_tray_on_quit" = false;
+    # The server is Linux, so Windows shells can't start.
+    "shells.cmd.disabled" = true;
+    "shells.powershell.disabled" = true;
+    "shells.wsl.disabled" = true;
+    "shells.cmd_admin.disabled" = true;
+    "shells.powershell_admin.disabled" = true;
+    "shells.wsl_admin.disabled" = true;
+  };
+  shellSettings = lib.optionalAttrs (defaultShell != null) {
+    "default_shell" = defaultShell;
+    "shells.${defaultShell}.name" = defaultShell;
+    "shells.${defaultShell}.command" = defaultShell;
+  };
+
+  toValue = v:
+    if lib.isBool v
+    then lib.boolToString v
+    else toString v;
+  configFlags =
+    lib.mapAttrsToList (k: v: "--config:${k}=${toValue v}") (baseSettings // shellSettings // settings);
+
+  commands = lib.unique (windowsCommands ++ lib.optional (defaultShell != null) defaultShell);
+
+  # Text becomes a file; a path (in the store or not) is linked as it is.
+  isPathLike = p: lib.isPath p || lib.isDerivation p || (lib.isString p && lib.hasPrefix "/" p && !lib.hasInfix "\n" p);
+  paletteFiles =
+    lib.mapAttrs (name: p:
+      if isPathLike p
+      then p
+      else writeText "rex-palette-${name}.ini" p)
+    palettes;
+
+  # Wine finds Linux fonts through fontconfig: add these to the user's own.
+  fontDirs = [cascadia-code inter];
+
+  # `wine reg add` arguments.
+  registry =
+    [
+      # Nix installs the app, so skip its Setup page (install or portable),
+      # which it otherwise shows on the first start.
+      ["HKCU\\Software\\Superlogical\\Rex" "/v" "InstallPrompted" "/t" "REG_DWORD" "/d" "1"]
+    ]
+    ++ lib.optional bundledFonts
+    # Segoe UI, the app's default UI font, isn't free.
+    ["HKCU\\Software\\Wine\\Fonts\\Replacements" "/v" "Segoe UI" "/d" "Inter Variable"];
+  registryKey = builtins.hashString "sha256" (builtins.toJSON registry);
+
+  initialConfigFile = writeText "rex-wine-initial-config.ini" initialConfig;
+
+  # Unset uses the build's default, 0 turns it off, anything else on.
+  boolEnv = var: default: ''
+    case ''${${var}-} in
+    "") ${var}=${lib.optionalString default "1"} ;;
+    0) ${var}= ;;
+    esac
+  '';
+
+  launcher = writeShellApplication {
+    name = "rex-wine";
+    runtimeInputs = [wine coreutils procps];
+    text = ''
+      data=''${XDG_DATA_HOME:-$HOME/.local/share}/rex-wine
+      runtime=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+      socket=''${REX_WINE_SOCKET:-${
+        if socket != null
+        then lib.escapeShellArg socket
+        else "$runtime/rex/server.sock"
+      }}
+      export WINEPREFIX=$data/prefix
+      export WINEDEBUG=''${WINEDEBUG:-${wineDebug}}
+      # No Linux menu entries or file associations, no Mono or Gecko prompts.
+      export WINEDLLOVERRIDES="winemenubuilder.exe=d;mscoree=;mshtml="
+      # Set inside Rex terminals, where they point at that terminal's server.
+      unset REX_SERVER REX_SESSION REX_BLOCK REX_CLIENT REX_RUNTIME_DIR
+
+      # Processes matching $1 that run in this prefix.
+      prefix_pids() {
+        local pid
+        for pid in $(pgrep -f "$1" || true); do
+          if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qxF "WINEPREFIX=$WINEPREFIX"; then
+            echo "$pid"
+          fi
+        done
+      }
+
+      case ''${1-} in
+      --stop)
+        exec wineserver -k
+        ;;
+      --wine)
+        shift
+        exec wine "$@"
+        ;;
+      esac
+
+      mkdir -p "$data"
+
+      # Without DISPLAY, Wine uses its Wayland driver.
+      driver=''${REX_WINE_DRIVER:-${driver}}
+      case $driver in
+      x11) ;;
+      wayland) unset DISPLAY ;;
+      *)
+        echo "rex-wine: REX_WINE_DRIVER must be x11 or wayland" >&2
+        exit 1
+        ;;
+      esac
+      # A running Wine keeps the driver it started with, so switching restarts
+      # it (closing Rex if it's open).
+      if [ "$(cat "$data/driver" 2>/dev/null)" != "$driver" ]; then
+        wineserver -k 2>/dev/null || true
+        wineserver -w 2>/dev/null || true
+        echo "$driver" >"$data/driver"
+      fi
+
+      ${lib.optionalString bundledFonts ''
+        base=''${FONTCONFIG_FILE:-/etc/fonts/fonts.conf}
+        [ -e "$base" ] || base=${fontconfig.out}/etc/fonts/fonts.conf
+        cat >"$data/fonts.conf" <<EOF
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+        <fontconfig>
+          <include ignore_missing="yes">$base</include>
+        ${lib.concatMapStrings (d: "  <dir>${d}/share/fonts</dir>\n") fontDirs}</fontconfig>
+        EOF
+        export FONTCONFIG_FILE=$data/fonts.conf
+      ''}
+      # Create the prefix, or update it when Wine changes. A wineserver from
+      # an older Wine can't be stopped by this one, so stop its bridge.
+      if [ "$(cat "$data/wine" 2>/dev/null)" != ${wine} ] || [ ! -f "$WINEPREFIX/system.reg" ]; then
+        prefix_pids 'rex-bridge\.exe' | xargs -r kill || true
+        echo "rex-wine: preparing the Wine prefix in $WINEPREFIX" >&2
+        wineboot -u >"$data/wineboot.log" 2>&1
+        # Let that Wine finish and exit: a Wine already running doesn't see
+        # the DLLs linked into system32 below, and the app's first start
+        # would fail to load normaliz.dll.
+        wineserver -w
+        echo ${wine} >"$data/wine"
+      fi
+      # The app's folder: kept outside the prefix when appDir is set, so a new
+      # prefix starts with the same settings. A real folder already in its
+      # place (made by the app or an older launcher) is set aside, not lost.
+      # shellcheck disable=SC2034 # unused without appDir, initialConfig and palettes
+      rexdir=$WINEPREFIX/drive_c/users/$USER/AppData/Local/Superlogical/Rex
+      ${lib.optionalString (appDir != null) ''
+        appdir=${lib.escapeShellArg appDir}
+        mkdir -p "$appdir" "$(dirname "$rexdir")"
+        if [ "$(readlink "$rexdir" 2>/dev/null)" != "$appdir" ]; then
+          if [ -e "$rexdir" ] || [ -L "$rexdir" ]; then
+            aside=$rexdir.replaced-$(date +%Y%m%d-%H%M%S)
+            mv "$rexdir" "$aside"
+            echo "rex-wine: moved the prefix's own Rex folder to $aside" >&2
+          fi
+          ln -s "$appdir" "$rexdir"
+        fi
+      ''}
+      ${lib.optionalString (initialConfig != "") ''
+        # Seeded once; the app (and its Settings page) owns it afterwards.
+        if [ ! -e "$rexdir/config.ini" ]; then
+          mkdir -p "$rexdir"
+          install -m644 ${initialConfigFile} "$rexdir/config.ini"
+        fi
+      ''}
+      ${lib.concatStrings (lib.mapAttrsToList (name: file: ''
+          mkdir -p "$rexdir/palettes"
+          ln -sfn ${lib.escapeShellArg "${file}"} "$rexdir/palettes/${name}.ini"
+        '')
+        paletteFiles)}
+
+      # The app runs ssh.exe for ssh:// hosts; this runs the Linux ssh.
+      ln -sfn ${rex-unix-exec}/bin/unix-exec.exe "$WINEPREFIX/drive_c/windows/system32/ssh.exe"
+
+      commands=(${lib.escapeShellArgs commands})
+      for cmd in "''${commands[@]}"; do
+        if path=$(command -v "$cmd"); then
+          ln -sfn "$path" "$WINEPREFIX/drive_c/windows/system32/$cmd.exe"
+        else
+          echo "rex-wine: $cmd isn't on PATH, so new sessions can't use it" >&2
+        fi
+      done
+
+      # Direct3D 11 on Vulkan, or Wine's own on OpenGL.
+      ${boolEnv "REX_WINE_WINED3D" (renderer == "wined3d")}
+      if [ -z "$REX_WINE_WINED3D" ]; then
+        for dll in d3d11 dxgi; do
+          ln -sfn ${lib.getBin dxvk}/x64/$dll.dll "$WINEPREFIX/drive_c/windows/system32/$dll.dll"
+        done
+        WINEDLLOVERRIDES+=";d3d11,dxgi=n"
+        export DXVK_LOG_LEVEL=''${DXVK_LOG_LEVEL:-none}
+      else
+        WINEDLLOVERRIDES+=";d3d11,dxgi=b"
+      fi
+
+      # The proxy normaliz.dll hides the maximized state from the app, or
+      # Wine's own doesn't. Wine looks in system32 before the app's folder and
+      # finds its builtin's placeholder there, so it goes in system32 in its
+      # place, like DXVK's (wineboot puts the placeholder back when Wine
+      # changes).
+      ${boolEnv "REX_WINE_SHOW_MAXIMIZED" (!hideMaximized)}
+      if [ -z "$REX_WINE_SHOW_MAXIMIZED" ]; then
+        ln -sfn ${rex-normaliz-proxy}/lib/normaliz.dll "$WINEPREFIX/drive_c/windows/system32/normaliz.dll"
+        WINEDLLOVERRIDES+=";normaliz=n"
+      else
+        WINEDLLOVERRIDES+=";normaliz=b"
+      fi
+
+      # Registry settings, applied once per prefix (after the links above:
+      # this starts Wine).
+      if [ "$(cat "$data/registry" 2>/dev/null)" != ${lib.escapeShellArg registryKey} ]; then
+        ${lib.concatMapStrings (r: ''
+          wine reg add ${lib.escapeShellArgs r} /f >/dev/null 2>&1
+        '')
+        registry}
+        echo ${lib.escapeShellArg registryKey} >"$data/registry"
+      fi
+
+      if [ ! -S "$socket" ]; then
+        echo "rex-wine: no Rex server at $socket; start your Rex server, or set REX_WINE_SOCKET" >&2
+        exit 1
+      fi
+
+      # One bridge serves every Rex in the prefix; a second one just reports
+      # ready and exits. It stops when the last Rex does (below).
+      ready=$data/bridge.ready
+      rm -f "$ready"
+      setsid wine ${rex-bridge}/bin/rex-bridge.exe --socket "$socket" --ready "Z:''${ready//\//\\}" \
+        >>"$data/bridge.log" 2>&1 </dev/null &
+      for _ in $(seq 200); do
+        [ -e "$ready" ] && break
+        sleep 0.05
+      done
+      if [ ! -e "$ready" ]; then
+        echo "rex-wine: the bridge didn't start; see $data/bridge.log" >&2
+        exit 1
+      fi
+      rm -f "$ready"
+
+      status=0
+      wine ${app}/libexec/rex-wine/rexapp.exe ${lib.escapeShellArgs configFlags} "$@" || status=$?
+
+      # When the last Rex closes, stop the bridge. Wine's own services then
+      # exit by themselves, so the next start is a fresh Wine that sees the
+      # current monitors.
+      if [ -z "$(prefix_pids 'rexapp\.exe')" ]; then
+        prefix_pids 'rex-bridge\.exe' | xargs -r kill || true
+      fi
+      exit "$status"
+    '';
+  };
+
+  desktopItem = makeDesktopItem {
+    name = "rex-wine";
+    desktopName = "Rex (Windows)";
+    genericName = "Terminal";
+    comment = "Rex for Windows under Wine, using this machine's Rex server";
+    exec = "rex-wine %U";
+    icon = "rex-wine";
+    categories = ["System" "TerminalEmulator"];
+    # Wine names a window's class after the executable.
+    startupWMClass = "rexapp.exe";
+  };
+in
+  symlinkJoin {
+    pname = "rex-wine";
+    inherit (app) version;
+    paths = [launcher app desktopItem];
+    passthru = {
+      inherit app launcher wine configFlags;
+      bridge = rex-bridge;
+      normalizProxy = rex-normaliz-proxy;
+      unixExec = rex-unix-exec;
+    };
+    meta = {
+      description = "Rex for Windows under Wine, backed by the native Linux Rex server";
+      homepage = "https://www.superlogical.com/rex";
+      license = lib.licenses.unfree;
+      sourceProvenance = [lib.sourceTypes.binaryNativeCode];
+      platforms = ["x86_64-linux"];
+      mainProgram = "rex-wine";
+    };
+  }

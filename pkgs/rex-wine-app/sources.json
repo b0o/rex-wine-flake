@@ -1,0 +1,8 @@
+{
+  "channel": "preview",
+  "build": 822,
+  "version": "0.1.1",
+  "server": "1.0.2-preview.3",
+  "hash": "sha256-q2N6YSoCBM1kS8p/5koFcDhSrkKYHIcjB+Zf4mcK/zM=",
+  "signature": "2ej1d4PR8ZnOfWdHgKT0UWAIMPVEq0ZJMAg+Ma6n21QICcjZ4jBy34frddqHoeLXVxfmQ4baXTJw5GdRxQSEAw=="
+}

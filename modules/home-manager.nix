@@ -1,0 +1,270 @@
+# Home Manager module for rex-wine: Rex for Windows under Wine, backed by the
+# Linux Rex server.
+{self}: {
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  cfg = config.programs.rex-wine;
+  inherit (lib) mkOption types literalExpression;
+
+  scalar = types.oneOf [types.bool types.int types.float types.str];
+
+  toIni = attrs:
+    lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = ${
+        if lib.isList v
+        then "[${lib.concatStringsSep ", " v}]"
+        else toString v
+      }\n")
+      attrs);
+
+  palette = types.oneOf [
+    types.path
+    types.lines
+    (types.attrsOf (types.either types.str (types.listOf types.str)))
+  ];
+
+  app =
+    if cfg.app.hash == null
+    then cfg.package.app
+    else
+      cfg.package.app.override {
+        inherit (cfg.app) hash;
+        version = cfg.app.version;
+      };
+
+  wineSsh = pkgs.writeText "rex-wine-ssh_config" ''
+    # For ssh:// hosts, Rex for Windows runs `ssh -N -L …` (the Linux ssh,
+    # through rex-wine's ssh.exe) and treats its exit as the tunnel failing.
+    # A shared connection makes that ssh hand the forward to the master and
+    # exit, so don't share connections for ssh started from Wine.
+    Match exec "test -n \"$WINEPREFIX\""
+      ControlMaster no
+      ControlPath none
+  '';
+in {
+  options.programs.rex-wine = {
+    enable = lib.mkEnableOption "Rex for Windows under Wine, backed by the Linux Rex server";
+
+    package = mkOption {
+      type = types.package;
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.rex-wine;
+      defaultText = literalExpression "rex-wine-flake.packages.\${system}.rex-wine";
+      description = "The rex-wine package; the options below override it.";
+    };
+
+    finalPackage = mkOption {
+      type = types.package;
+      readOnly = true;
+      description = "The rex-wine package with these options applied.";
+    };
+
+    app = {
+      hash = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        description = ''
+          The SRI hash of a Rex for Windows build to use instead of the pinned
+          one. Add the build to the Nix store with `rex-wine-fetch-app`, which
+          prints its hash. null uses the pinned build.
+        '';
+      };
+      version = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "0.1.1-830";
+        description = "A version for that build, only used in the package's name.";
+      };
+    };
+
+    driver = mkOption {
+      type = types.enum ["wayland" "x11"];
+      default = "wayland";
+      description = ''
+        Wine's display driver: Wine's native Wayland driver (patched for
+        several monitors and virtual keyboards), or X11 through Xwayland.
+        REX_WINE_DRIVER overrides it for one start.
+      '';
+    };
+
+    settings = mkOption {
+      type = types.attrsOf scalar;
+      default = {};
+      example = {
+        "client.label" = "laptop-wine";
+        "win32.show_tray_icon" = true;
+      };
+      description = ''
+        Rex for Windows settings (`section.key` names from the app's
+        default_config.ini) passed as `--config:` flags on every start. They
+        win over config.ini and the app's Settings page, which can't change
+        them, so keep them to values that must be forced; use
+        {option}`initialConfig` or config.ini for the rest. These override
+        rex-wine's own forced settings (the tray is off), except that the
+        updater stays off.
+      '';
+    };
+
+    initialConfig = mkOption {
+      type = types.lines;
+      default = builtins.readFile ../pkgs/rex-wine/initial-config.ini;
+      defaultText = literalExpression "vsync off (pkgs/rex-wine/initial-config.ini)";
+      description = ''
+        config.ini's contents when there is none yet. It's written once and
+        never again, so later changes here don't reach an existing config.ini.
+        An empty string writes nothing.
+      '';
+    };
+
+    appDir = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = literalExpression ''"''${config.xdg.configHome}/rex-wine"'';
+      description = ''
+        A directory outside the Wine prefix to keep the app's own folder
+        (config.ini, palettes, fonts, its data and a copy of the bundled
+        server) in, so a new prefix keeps the settings. The prefix's folder is
+        linked to it on every start; a folder already there is moved aside.
+        null keeps it in the prefix.
+      '';
+    };
+
+    defaultShell = mkOption {
+      type = types.nullOr types.str;
+      default = "bash";
+      example = "nu";
+      description = ''
+        The shell new terminals run, by its name on the Linux PATH. rex-wine
+        makes it visible to the app as `<name>.exe`, lists it as a shell and
+        forces `default_shell` to it. The Linux server runs it. null leaves
+        `default_shell` to config.ini (then list its program in
+        {option}`windowsCommands`).
+      '';
+    };
+
+    windowsCommands = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["zsh" "fish"];
+      description = ''
+        More programs (by their name on the Linux PATH) that config.ini's
+        `default_shell` or `[shells.*]` sections use. The app only starts
+        terminals with a program it can see on the Windows side, so these are
+        linked into the prefix as `<name>.exe`.
+      '';
+    };
+
+    palettes = mkOption {
+      type = types.attrsOf palette;
+      default = {};
+      example = literalExpression ''
+        {
+          my_theme = {
+            name = "My Theme";
+            background = "#1e1e2e";
+            foreground = "#cdd6f4";
+            cursor = "#f5e0dc";
+            cursor_text = "#1e1e2e";
+            terminal_selection_background = "#585b70";
+            terminal_selection_foreground = "#cdd6f4";
+            colors = [ "#45475a" "#f38ba8" "#a6e3a1" "#f9e2af" "#89b4fa" "#f5c2e7" "#94e2d5" "#bac2de"
+                       "#585b70" "#f38ba8" "#a6e3a1" "#f9e2af" "#89b4fa" "#f5c2e7" "#94e2d5" "#a6adc8" ];
+          };
+        }
+      '';
+      description = ''
+        Color palettes installed in the app's palettes folder as `<name>.ini`:
+        an attribute set of palette keys, the file's text, or a path. Choose
+        one in the app's settings (e.g. `dark_theme_color_palette`).
+      '';
+    };
+
+    serverSocket = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "/run/rex/server.sock";
+      description = ''
+        The Linux Rex server's Unix socket. null is
+        `$XDG_RUNTIME_DIR/rex/server.sock`, a personal server's.
+        REX_WINE_SOCKET overrides it for one start.
+      '';
+    };
+
+    renderer = mkOption {
+      type = types.enum ["dxvk" "wined3d"];
+      default = "dxvk";
+      description = ''
+        Direct3D 11 through DXVK (Vulkan), or Wine's own WineD3D (OpenGL),
+        which uses about ten times the CPU. REX_WINE_WINED3D=1 or 0 overrides
+        it for one start.
+      '';
+    };
+
+    hideMaximized = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Hide the maximized state from the app (with a normaliz.dll proxy), so
+        a window the compositor maximizes lays out in its own size instead of
+        the whole monitor's. REX_WINE_SHOW_MAXIMIZED=1 or 0 overrides it for
+        one start.
+      '';
+    };
+
+    bundledFonts = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Make the app's default fonts available to it: Cascadia Mono for
+        terminals, and Inter Variable in place of Segoe UI. Without them,
+        and without installed fonts named in config.ini, the app draws no
+        text. Other installed fonts stay available.
+      '';
+    };
+
+    wineDebug = mkOption {
+      type = types.str;
+      default = "-all";
+      example = "+loaddll";
+      description = "WINEDEBUG's default. A WINEDEBUG in the environment wins.";
+    };
+
+    ssh.disableMultiplexing = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        With {option}`programs.ssh.enable`, include an ssh config block,
+        before all others, that turns off connection sharing (ControlMaster)
+        for ssh started from Wine. Shared connections make the app's SSH
+        tunnels to `ssh://` hosts exit at once.
+      '';
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+        message = "programs.rex-wine is only available on x86_64-linux.";
+      }
+    ];
+
+    programs.rex-wine.finalPackage = cfg.package.override {
+      rex-wine-app = app;
+      inherit (cfg) driver settings appDir initialConfig windowsCommands defaultShell renderer hideMaximized bundledFonts wineDebug;
+      socket = cfg.serverSocket;
+      palettes =
+        lib.mapAttrs (_: p:
+          if lib.isAttrs p && !lib.isDerivation p
+          then toIni p
+          else p)
+        cfg.palettes;
+    };
+
+    home.packages = [cfg.finalPackage];
+
+    programs.ssh.includes = lib.mkIf cfg.ssh.disableMultiplexing (lib.mkBefore ["${wineSsh}"]);
+  };
+}

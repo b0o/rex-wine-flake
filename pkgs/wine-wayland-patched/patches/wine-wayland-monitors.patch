@@ -1,0 +1,159 @@
+diff -ru a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
+--- a/dlls/win32u/sysparams.c	2026-12-15 04:24:24.439324126 -0800
++++ b/dlls/win32u/sysparams.c	2026-12-15 04:24:24.455324318 -0800
+@@ -2223,6 +2223,14 @@
+     }
+ 
+     physical = modes_count == 1 ? *modes : *current;
++    /* Host mode lists don't carry a position; only the current mode does. A
++     * host that reports a single mode (such as a Wayland compositor that only
++     * advertises the current one) would otherwise put every monitor at 0,0. */
++    if (modes_count == 1 && (current->dmFields & DM_POSITION))
++    {
++        physical.dmFields |= DM_POSITION;
++        physical.dmPosition = current->dmPosition;
++    }
+     if (ctx->is_primary) ctx->primary = *current;
+ 
+     detached.dmPelsWidth = 0;
+diff -ru a/dlls/winewayland.drv/waylanddrv.h b/dlls/winewayland.drv/waylanddrv.h
+--- a/dlls/winewayland.drv/waylanddrv.h	2026-12-15 03:50:43.353374855 -0800
++++ b/dlls/winewayland.drv/waylanddrv.h	2026-12-15 03:50:43.373375037 -0800
+@@ -226,6 +226,7 @@
+     struct zxdg_output_v1 *zxdg_output_v1;
+     uint32_t global_id;
+     unsigned int pending_flags;
++    int32_t transform;
+     struct wayland_output_state pending;
+     struct wayland_output_state current;
+ };
+diff -ru a/dlls/winewayland.drv/wayland_output.c b/dlls/winewayland.drv/wayland_output.c
+--- a/dlls/winewayland.drv/wayland_output.c	2026-12-15 03:50:43.353374855 -0800
++++ b/dlls/winewayland.drv/wayland_output.c	2026-12-15 03:50:43.373375037 -0800
+@@ -200,6 +200,11 @@
+                                    const char *make, const char *model,
+                                    int32_t output_transform)
+ {
++    struct wayland_output *output = data;
++
++    /* Modes are in the output's own orientation; remember the transform so
++     * that rotated outputs report their modes as Win32 sees them. */
++    output->transform = output_transform;
+ }
+ 
+ static void output_handle_mode(void *data, struct wl_output *wl_output,
+@@ -211,6 +216,13 @@
+     /* Windows apps don't expect a zero refresh rate, so use a default value. */
+     if (refresh == 0) refresh = default_refresh;
+ 
++    if (output->transform & 1) /* 90 or 270 degrees, flipped or not */
++    {
++        int32_t tmp = width;
++        width = height;
++        height = tmp;
++    }
++
+     wayland_output_state_add_mode(&output->pending, width, height, refresh,
+                                   (flags & WL_OUTPUT_MODE_CURRENT));
+ 
+diff -ru a/dlls/winewayland.drv/window.c b/dlls/winewayland.drv/window.c
+--- a/dlls/winewayland.drv/window.c	2026-12-15 03:50:43.353374855 -0800
++++ b/dlls/winewayland.drv/window.c	2026-12-15 04:00:31.394725862 -0800
+@@ -25,7 +25,9 @@
+ #include "config.h"
+ 
+ #include <assert.h>
++#include <limits.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #include "ntstatus.h"
+ 
+@@ -472,6 +474,65 @@
+     wayland_win_data_release(data);
+ }
+ 
++/* Wayland doesn't tell clients where their windows are, so a window keeps the
++ * Win32 position it was created at. Applications place a maximized window's
++ * client area at its monitor's work area, so a window whose position isn't in
++ * a monitor's corner draws offset from its surface. When the compositor
++ * maximizes or fullscreens a window, find the monitor the configured size fits
++ * (preferring the one the window is on) and return its top-left corner. */
++static BOOL get_monitor_origin_for_size(const RECT *window_rect, int width, int height,
++                                        POINT *origin)
++{
++    static const WCHAR prefix[] = {'\\','\\','.','\\','D','I','S','P','L','A','Y'};
++    MONITORINFO mi = {.cbSize = sizeof(mi)};
++    HMONITOR hmonitor;
++    BOOL found = FALSE;
++    int i, best_extra = INT_MAX;
++
++    if ((hmonitor = NtUserMonitorFromRect(window_rect, MONITOR_DEFAULTTONEAREST)) &&
++        NtUserGetMonitorInfo(hmonitor, &mi) &&
++        mi.rcMonitor.right - mi.rcMonitor.left >= width &&
++        mi.rcMonitor.bottom - mi.rcMonitor.top >= height)
++    {
++        origin->x = mi.rcMonitor.left;
++        origin->y = mi.rcMonitor.top;
++        return TRUE;
++    }
++
++    for (i = 1; i <= 16; i++)
++    {
++        WCHAR name[ARRAY_SIZE(prefix) + 3];
++        UNICODE_STRING str;
++        DEVMODEW mode = {.dmSize = sizeof(mode)};
++        int len = ARRAY_SIZE(prefix), extra;
++
++        memcpy(name, prefix, sizeof(prefix));
++        if (i >= 10) name[len++] = '0' + i / 10;
++        name[len++] = '0' + i % 10;
++        name[len] = 0;
++        str.Buffer = name;
++        str.Length = len * sizeof(WCHAR);
++        str.MaximumLength = (len + 1) * sizeof(WCHAR);
++
++        if (!NtUserEnumDisplaySettings(&str, ENUM_CURRENT_SETTINGS, &mode, 0)) continue;
++        if (!(mode.dmFields & DM_POSITION)) continue;
++        if ((int)mode.dmPelsWidth < width || (int)mode.dmPelsHeight < height) continue;
++
++        /* The closest fit is the likeliest to be the output the compositor
++         * maximized the window on. */
++        extra = (mode.dmPelsWidth - width) + (mode.dmPelsHeight - height);
++        if (extra < best_extra)
++        {
++            best_extra = extra;
++            origin->x = mode.dmPosition.x;
++            origin->y = mode.dmPosition.y;
++            found = TRUE;
++        }
++    }
++
++    return found;
++}
++
+ static void wayland_configure_window(HWND hwnd)
+ {
+     struct wayland_surface *surface;
+@@ -591,6 +652,21 @@
+     flags |= SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE;
+     if (rect.left == rect.right || rect.bottom == rect.top) flags |= SWP_NOSIZE;
+ 
++    if ((state & (WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED |
++                  WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN)) &&
++        !(flags & SWP_NOSIZE))
++    {
++        POINT origin;
++
++        if (get_monitor_origin_for_size(&rect, rect.right - rect.left,
++                                        rect.bottom - rect.top, &origin))
++        {
++            TRACE("hwnd=%p moving to monitor origin %d,%d\n", hwnd, (int)origin.x, (int)origin.y);
++            OffsetRect(&rect, origin.x - rect.left, origin.y - rect.top);
++            flags &= ~SWP_NOMOVE;
++        }
++    }
++
+     style = NtUserGetWindowLongW(hwnd, GWL_STYLE);
+     if (!(state & WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED) != !(style & WS_MAXIMIZE)
+         && !(state & WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN))

@@ -1,0 +1,142 @@
+diff -ru a/dlls/winewayland.drv/wayland_keyboard.c b/dlls/winewayland.drv/wayland_keyboard.c
+--- a/dlls/winewayland.drv/wayland_keyboard.c	2026-12-16 18:44:06.322436575 -0800
++++ b/dlls/winewayland.drv/wayland_keyboard.c	2026-12-16 21:03:22.711425937 -0800
+@@ -392,6 +392,24 @@
+     else return (HKL)(UINT_PTR)MAKELONG(locale, 0xf000 | layout->layout_id);
+ }
+ 
++/* What the key types with `mod_mask`, leaving `xkb_state` with the AltGr mask
++ * it had. Windows reads Ctrl+Alt as AltGr, so a layout entry for AltGr is
++ * also what Ctrl+Alt types: one where AltGr changes nothing (every key of a
++ * layout without AltGr, such as US) would make Ctrl+Alt+key type the plain
++ * character, which applications then take as text and not a shortcut. As on
++ * Windows, such keys get no AltGr entry. */
++static uint32_t altgr_unchanged(struct xkb_state *xkb_state, xkb_keycode_t keyc,
++                                xkb_mod_mask_t mod_mask, xkb_layout_index_t xkb_group)
++{
++    xkb_mod_mask_t locked = xkb_state_serialize_mods(xkb_state, XKB_STATE_MODS_LOCKED);
++    uint32_t ret;
++
++    xkb_state_update_mask(xkb_state, 0, 0, mod_mask, 0, 0, xkb_group);
++    ret = xkb_state_key_get_utf32(xkb_state, keyc);
++    xkb_state_update_mask(xkb_state, 0, 0, locked, 0, 0, xkb_group);
++    return ret;
++}
++
+ static void add_xkb_layout(const char *xkb_layout, struct xkb_keymap *xkb_keymap,
+                             xkb_layout_index_t xkb_group, LANGID lang)
+ {
+@@ -571,6 +589,8 @@
+ 
+             if (mod_mask & control_mask) vkey2wch.wch[mod] = WCH_NONE; /* on Windows CTRL+key behave specifically */
+             else if (!(ret = xkb_state_key_get_utf32(xkb_state, keyc))) vkey2wch.wch[mod] = WCH_NONE;
++            else if ((mod & (1 << 2)) && ret == altgr_unchanged(xkb_state, keyc, mod_mask & ~altgr_mask,
++                                                                xkb_group)) vkey2wch.wch[mod] = WCH_NONE;
+             else vkey2wch.wch[mod] = ret;
+ 
+             if (vkey2wch.wch[mod] != WCH_NONE) found = TRUE;
+@@ -580,6 +600,9 @@
+             if (mod_mask & control_mask) caps_vkey2wch.wch[mod] = WCH_NONE; /* on Windows CTRL+key behave specifically */
+             else if (!(ret = xkb_state_key_get_utf32(xkb_state, keyc))) caps_vkey2wch.wch[mod] = WCH_NONE;
+             else if (ret == vkey2wch.wch[mod]) caps_vkey2wch.wch[mod] = WCH_NONE;
++            else if ((mod & (1 << 2)) && ret == altgr_unchanged(xkb_state, keyc,
++                                                                (mod_mask & ~altgr_mask) | capslock_mask,
++                                                                xkb_group)) caps_vkey2wch.wch[mod] = WCH_NONE;
+             else caps_vkey2wch.wch[mod] = ret;
+ 
+             if (caps_vkey2wch.wch[mod] != WCH_NONE) caps_found = TRUE;
+@@ -885,16 +908,77 @@
+     NtUserSendHardwareInput(hwnd, 0, &input, 0);
+ }
+ 
++/* Modifiers can be held without a key event, such as by a virtual keyboard
++ * (wtype) that only reports them through wl_keyboard.modifiers, or by keys
++ * already held when the window got focus. Press the left-hand key for a
++ * modifier XKB reports held but Wine has up, and release it once XKB no
++ * longer does. Only keys pressed here are released, so physical keys (and
++ * the Control that send_right_control adds for AltGr) keep their state. The
++ * keys are sent by virtual key: a virtual keyboard's own keymap (wtype's) may
++ * put anything on the modifiers' usual scancodes. */
++static const struct { const char *name; UINT vkey; UINT left_vkey; UINT key; } sync_mods[] =
++{
++    {XKB_MOD_NAME_SHIFT, VK_SHIFT, VK_LSHIFT, KEY_LEFTSHIFT},
++    {XKB_MOD_NAME_CTRL, VK_CONTROL, VK_LCONTROL, KEY_LEFTCTRL},
++    {XKB_MOD_NAME_ALT, VK_MENU, VK_LMENU, KEY_LEFTALT},
++};
++
++/* Bit i set when XKB reports sync_mods[i] held. Call with the keyboard lock. */
++static UINT held_modifier_keys(struct xkb_state *xkb_state)
++{
++    UINT i, held = 0;
++
++    for (i = 0; i < ARRAY_SIZE(sync_mods); i++)
++        if (xkb_state_mod_name_is_active(xkb_state, sync_mods[i].name,
++                                         XKB_STATE_MODS_DEPRESSED) > 0)
++            held |= 1u << i;
++    return held;
++}
++
++static void sync_modifier_keys(HWND hwnd, UINT held_mask)
++{
++    static UINT pressed;
++    BYTE keystate[256];
++    INPUT input = {0};
++    UINT i;
++
++    if (!NtUserGetAsyncKeyboardState(keystate)) return;
++
++    for (i = 0; i < ARRAY_SIZE(sync_mods); i++)
++    {
++        BOOL held = (held_mask & (1u << i)) != 0;
++        BOOL down = (keystate[sync_mods[i].vkey] & 0x80) != 0;
++
++        if (held == down)
++        {
++            if (!held) pressed &= ~(1u << i);
++            continue;
++        }
++        if (!held && !(pressed & (1u << i))) continue;
++
++        TRACE("%s %s\n", held ? "pressing" : "releasing", sync_mods[i].name);
++        input.type = INPUT_KEYBOARD;
++        input.ki.wVk = sync_mods[i].left_vkey;
++        input.ki.wScan = key2scan(sync_mods[i].key);
++        input.ki.dwFlags = held ? 0 : KEYEVENTF_KEYUP;
++        NtUserSendHardwareInput(hwnd, 0, &input, 0);
++        if (held) pressed |= 1u << i;
++        else pressed &= ~(1u << i);
++    }
++}
++
+ static void keyboard_handle_modifiers(void *data, struct wl_keyboard *wl_keyboard,
+                                       uint32_t serial, uint32_t mods_depressed,
+                                       uint32_t mods_latched, uint32_t mods_locked,
+                                       uint32_t xkb_group)
+ {
+     struct wayland_keyboard *keyboard = &process_wayland.keyboard;
++    HWND hwnd;
++    UINT held;
+ 
+     InterlockedExchange(&process_wayland.input_serial, serial);
+ 
+-    if (!wayland_keyboard_get_focused_hwnd()) return;
++    if (!(hwnd = wayland_keyboard_get_focused_hwnd())) return;
+ 
+     TRACE("serial=%u mods_depressed=%#x mods_latched=%#x mods_locked=%#x xkb_group=%d stub!\n",
+           serial, mods_depressed, mods_latched, mods_locked, xkb_group);
+@@ -902,11 +986,14 @@
+     pthread_mutex_lock(&keyboard->mutex);
+     xkb_state_update_mask(keyboard->xkb_state, mods_depressed, mods_latched,
+                           mods_locked, 0, 0, xkb_group);
++    held = held_modifier_keys(keyboard->xkb_state);
+     pthread_mutex_unlock(&keyboard->mutex);
+ 
++    sync_modifier_keys(hwnd, held);
++
+     set_current_xkb_group(xkb_group);
+ 
+-    /* FIXME: Sync wine modifier state with XKB modifier state. */
++    /* FIXME: Sync wine lock key state with XKB modifier state. */
+ }
+ 
+ static void keyboard_handle_repeat_info(void *data, struct wl_keyboard *wl_keyboard,
