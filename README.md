@@ -41,9 +41,9 @@ Linux server; the Windows app only provides the interface.
 > [Installation](https://www.superlogical.com/rex/docs/installation)).
 
 The download link is private, so this flake can't fetch the app for you.
-Once you're enrolled, copy the link to the Windows executable from Rex's
-[Installation](https://www.superlogical.com/rex/docs/installation) page, then
-add the app to your Nix store:
+Once you're enrolled, copy the link to the Windows client app (not the Windows
+server) from Rex's [Installation](https://www.superlogical.com/rex/docs/installation)
+page, then add it to your Nix store:
 
 ```sh
 nix run github:b0o/rex-wine-flake#fetch-app
