@@ -1,11 +1,11 @@
 {
   "channel": "preview",
-  "build": 822,
+  "build": 879,
   "version": "0.1.1",
   "server": "1.0.2-preview.3",
-  "hash": "sha256-q2N6YSoCBM1kS8p/5koFcDhSrkKYHIcjB+Zf4mcK/zM=",
-  "signature": "2ej1d4PR8ZnOfWdHgKT0UWAIMPVEq0ZJMAg+Ma6n21QICcjZ4jBy34frddqHoeLXVxfmQ4baXTJw5GdRxQSEAw==",
-  "feedTag": "e1f9cb33374fe507a082546c4c4a0b2e52c2575933ec427385ea573165c574d9",
-  "fullVersion": "0.1.1-preview.58",
-  "released": "2026-12-16T20:02:43Z"
+  "hash": "sha256-2lOiRdcAqSIComlgh8Pz+Jisph9HSZNUpUjXBgCYg2s=",
+  "signature": "lK+O6zucspwsIq9ngeursTfSM8lyefLwI17c4rQvEaYDU/sChi0il1jNQqbVZMl6MOdavvimSpyLmVeWHwjfDA==",
+  "feedTag": "271217ca75ce4c4fc28213f610ab47384dbcbdfe2448bcc1cd2ae6d2eac634ef",
+  "fullVersion": "0.1.1-preview.59",
+  "released": "2026-12-18T20:46:17Z"
 }
