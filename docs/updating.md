@@ -74,3 +74,15 @@ monitors, as in [the write-up, §15](rex-windows-under-wine.md#15-testing-techni
 
 Wine's prefix is updated (`wineboot -u`) on the first start after Wine
 changes, so users see a short delay once.
+
+## Development
+
+`nix develop` provides ruff, ty and a Python with the scripts' libraries.
+`nix flake check` (and CI) runs `ruff check`, `ruff format --check` and
+`ty check`, configured in `pyproject.toml`; warnings fail too.
+
+```sh
+nix develop -c ruff format .
+nix develop -c ruff check --fix .
+nix develop -c ty check
+```

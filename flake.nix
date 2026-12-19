@@ -33,6 +33,16 @@
       install -D /dev/null $out/libexec/rex-wine/rexapp.exe
     '';
     launcherCheck = scope.rex-wine.override {rex-wine-app = fakeApp;};
+
+    # The Python scripts' libraries, for ty and the dev shell.
+    python = pkgs.python3.withPackages (ps: [ps.cryptography ps.pefile ps.signify]);
+    pythonSources = lib.fileset.toSource {
+      root = ./.;
+      fileset = lib.fileset.unions [
+        ./pyproject.toml
+        (lib.fileset.fileFilter (f: f.hasExt "py") ./.)
+      ];
+    };
   in {
     packages.${system} = {
       default = scope.rex-wine;
@@ -85,6 +95,15 @@
         rex-wine-fetch-app
         rex-wine-update
         ;
+      python = pkgs.runCommand "python-check" {nativeBuildInputs = [pkgs.ruff pkgs.ty];} ''
+        cd ${pythonSources}
+        export HOME=$TMPDIR RUFF_CACHE_DIR=$TMPDIR/ruff
+        ruff check --no-cache .
+        ruff format --no-cache --check .
+        ty check --python ${python} .
+        touch $out
+      '';
+
       # The launcher (and its shellcheck) with a stand-in app.
       rex-wine-launcher = launcherCheck;
 
@@ -135,6 +154,10 @@
           head -1 $sshConfigPath | grep -q '^Include /nix/store/.*-rex-wine-ssh_config'
           touch $out
         '';
+    };
+
+    devShells.${system}.default = pkgs.mkShell {
+      packages = [python pkgs.ruff pkgs.ty pkgs.alejandra];
     };
 
     formatter.${system} = pkgs.alejandra;
