@@ -1,0 +1,63 @@
+# Contributing
+
+Issues and pull requests are welcome. Keep in mind that this flake is
+temporary: it will be archived once Rex has a stable public Linux client (see
+[Project status](README.md#project-status)).
+
+## Reporting problems
+
+Say which compositor, GPU and keyboard layout you use, and include the output
+of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
+`wineboot.log`). Check them for private links first (see below).
+
+## Making changes
+
+- Run `nix fmt .` and `nix flake check` before you open a pull request. The
+  checks build everything but the app itself, run shellcheck on the launcher,
+  check the Home Manager module, and run ruff and ty on the Python scripts.
+- `nix develop` provides ruff, ty and a Python with the scripts' libraries
+  (see [docs/updating.md](docs/updating.md#development)).
+- Use [conventional commits](https://www.conventionalcommits.org/), e.g.
+  `fix(launcher): …` or `docs(readme): …`.
+- Don't rebuild all of Wine: the patches only touch `win32u.so` and
+  `winewayland.so`, and only those two are rebuilt
+  ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
+- Keep the docs in step with the code. The README is for users; details go
+  in [docs/](docs/).
+
+## Keeping the alpha's private details out
+
+While Rex for Windows is a private alpha, its download links, the address of
+its update feed and its Ed25519 update key are private. Superlogical hasn't
+published them, so this repository mustn't either.
+
+- **Never put them anywhere in the repository**: not in code, comments, docs,
+  tests, commit messages or the git history. That includes their host names,
+  the feed's file name and the update key. A leak can't be fixed with a new
+  commit; it needs a history rewrite, so tell the maintainer.
+- **Don't paste them into issues, pull requests or logs**, and check logs for
+  them before sharing.
+- **Don't hard-code them.** The scripts read them from the environment
+  (`REX_WINE_FEED_URL`, `REX_WINE_UPDATE_KEY`), from CI secrets, or from the
+  user's saved `feed-url`. Don't describe the feed address in more detail than
+  the docs already do.
+- **Never redistribute the app.** No commit, cache, artifact or release may
+  contain `rexapp.exe` or anything built from it. Only the patched Wine goes
+  to the binary cache.
+- **Keep CI's logs and secrets safe**: give the secrets only to the steps
+  that need them, never use `pull_request_target` or `workflow_run` with
+  them, pin actions by commit, and print only build numbers and versions
+  from the update script ([docs/updating.md](docs/updating.md#automatically)).
+
+These rules exist only because of the private alpha. Once Rex for Windows is
+publicly available, they can be relaxed and the machinery behind them removed
+([ROADMAP.md](ROADMAP.md#lifespan)).
+
+## Build updates
+
+New Rex for Windows builds are pinned by the `update` workflow, which opens a
+pull request that changes only
+[`pkgs/rex-wine-app/sources.json`](pkgs/rex-wine-app/sources.json). Copilot
+reviews these following
+[`.github/instructions/rex-wine-app-update.instructions.md`](.github/instructions/rex-wine-app-update.instructions.md).
+To pin a build by hand, see [docs/updating.md](docs/updating.md).

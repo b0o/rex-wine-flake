@@ -2,6 +2,21 @@
 
 Things we know we want to improve. None of them block using rex-wine today.
 
+## Lifespan
+
+- **When Rex for Windows becomes publicly available,** drop what only exists
+  because of the private alpha:
+  - fetch the app with a normal fixed-output download instead of
+    `requireFile` and `fetch-app`;
+  - remove the saved feed address, `feedTag`, the address masking and the
+    history leak check;
+  - publish the feed address and update key where the update script needs
+    them, instead of CI secrets;
+  - relax the private-details rules in [CONTRIBUTING.md](CONTRIBUTING.md)
+    and [AGENTS.md](AGENTS.md).
+- **When Rex has a stable public Linux client,** archive this repository and
+  point users to it.
+
 ## Configuration
 
 - **Seeded config.ini.** `initialConfig` writes a small `config.ini` once

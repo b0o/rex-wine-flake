@@ -1,61 +1,88 @@
 # rex-wine
 
-A Nix flake that runs Superlogical's [Rex](https://www.superlogical.com/rex)
-for Windows client on Linux under Wine, connected to the Rex server running
-on your machine.
+[![CI](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml/badge.svg)](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml)
+[![Rex for Windows build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.build&label=Rex%20for%20Windows%20build)](pkgs/rex-wine-app/sources.json)
+[![Minimum Rex server](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.server&label=Rex%20server)](pkgs/rex-wine-app/sources.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-The app is unmodified. Sessions, shells and your `init.lua` stay with the
-Linux server; the Windows app only provides the interface.
+Runs Superlogical's [Rex](https://www.superlogical.com/rex) for Windows client
+on Linux, under Wine, connected to the Rex server on your machine.
+
+Rex's server runs on Linux, but there is no stable public Linux client yet.
+The Windows client works well under Wine with a few fixes, and this flake
+packages it with those fixes: a patched Wine, a bridge to the Linux server,
+and a launcher. The app itself is unmodified; sessions, shells and your
+`init.lua` stay with the Linux server.
 
 > [!NOTE]
 > This is an unofficial project, not affiliated with or supported by
-> Superlogical. Rex for Windows is alpha software.
+> Superlogical, and it's temporary: once Rex has a stable public Linux client,
+> it will be archived ([Project status](#project-status)).
 
-- [Requirements](#requirements)
-- [Installation](#installation)
+## Quick start
+
+You need x86_64 Linux with Nix flakes, Vulkan drivers, a Wayland compositor
+or an X11 session, and a running Rex server (at least the version in
+`server` in [`sources.json`](pkgs/rex-wine-app/sources.json); see
+[Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation.md)).
+
+1. **Get access.** Rex for Windows is in a private alpha. Join the
+   [Rex Discord](https://www.superlogical.com/rex/docs/community/discord) and
+   enroll as a tester (see Rex's
+   [Installation](https://www.superlogical.com/rex/docs/installation) page).
+2. **Add the app to your Nix store.** Copy the link to the Windows *client*
+   app (not the Windows server) from the
+   [Installation](https://www.superlogical.com/rex/docs/installation) page,
+   then run this and paste it:
+
+   ```sh
+   nix run github:b0o/rex-wine-flake#fetch-app
+   ```
+
+   It checks Superlogical's signature, and remembers where to get later
+   builds, so you only need the link once
+   ([details](#getting-the-app)).
+3. **Run it.**
+
+   ```sh
+   nix run github:b0o/rex-wine-flake
+   ```
+
+   The first start takes about half a minute while Wine sets up its prefix.
+
+To install it for good, use the [Home Manager module](#home-manager) or the
+[package](#as-a-package-or-overlay).
+
+## Contents
+
+- [Getting the app](#getting-the-app)
+- [Installing](#installing)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
 - [Limitations](#limitations)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
+- [Project status](#project-status)
+- [Contributing](#contributing)
 - [License](#license)
 
-## Requirements
-
-- x86_64 Linux with Nix and flakes enabled.
-- A Rex server on the same machine, at least the version in `server` in
-  [`sources.json`](pkgs/rex-wine-app/sources.json). See
-  [Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation.md).
-- Vulkan drivers, for DXVK.
-- A Wayland compositor or an X11 session.
-- Access to the Rex for Windows alpha (see below).
-
-## Installation
-
-### 1. Add the app to your Nix store
-
-> [!WARNING]
-> Rex for Windows is in a private alpha, available only to testers who enroll.
-> To enroll, first join the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord),
-> then follow the enrollment instructions there (see
-> [Installation](https://www.superlogical.com/rex/docs/installation)).
+## Getting the app
 
 The Rex for Windows download link is private, so this flake can't fetch it for
-you. Once you're enrolled in the alpha, copy the link to the Windows client app
-(not the Windows server) from Rex's
-[Installation](https://www.superlogical.com/rex/docs/installation) page, then
-add it to your Nix store with the `fetch-app` script:
+you; `fetch-app` adds the app to your Nix store instead. It asks for the link,
+or for a file you've already downloaded, and doesn't keep the link. It checks
+that the file is signed by Superlogical (Windows' Authenticode signature). If
+it isn't, it warns you and asks before adding the file (use `--no-verify` to
+skip).
 
-```sh
-nix run github:b0o/rex-wine-flake#fetch-app
-```
+The app also contains the address of its update feed, which is private too.
+When you add the build this flake pins, `fetch-app` takes the address from it
+and saves it to `~/.config/rex-wine/feed-url`, readable only by you (from any
+other build, it doesn't). From then on, `fetch-app` without arguments
+downloads the pinned build from the feed, so you don't need the link again.
+`REX_WINE_FEED_URL` overrides the saved address.
 
-`fetch-app` asks for the link, or for a file you've already downloaded, and
-doesn't keep the link. It checks that the file is signed by Superlogical
-(Windows' Authenticode signature). If it isn't, it warns you and asks before
-adding the file (use `--no-verify` to skip).
-
-#### Which build you get
+### Which build you get
 
 This flake pins one exact build of the app by its hash (see
 [`sources.json`](pkgs/rex-wine-app/sources.json)), and rex-wine only uses
@@ -76,28 +103,34 @@ which case you're in:
   programs.rex-wine.app.hash = "sha256-…";   # the hash fetch-app printed
   ```
 
+  Without Home Manager, override the package instead:
+
+  ```nix
+  rex-wine.override {
+    rex-wine-app = rex-wine-app.override {hash = "sha256-…";};
+  }
+  ```
+
   A build newer than the pinned one hasn't been tested with rex-wine, and
   there's no guarantee it works: it may need a newer Rex server, or change
   something rex-wine relies on.
 
-#### After updating the flake
+### After updating the flake
 
 When you update the `rex-wine` input and it pins a newer build, building
 rex-wine fails with *Rex for Windows build … isn't in the Nix store yet*.
-Download the app again from the Installation page and run `fetch-app` again
-to add the new build. If you set `app.hash`, remove it once the flake pins
-your build or a newer one.
+Run `fetch-app` again to add the new build. It downloads it from the saved
+feed; without one, it asks for a new link. If the feed no longer has that
+build, download the app again from the
+[Installation](https://www.superlogical.com/rex/docs/installation) page. If
+you set `app.hash`, remove it once the flake pins your build or a newer one.
 
-### 2. Run it
+## Installing
 
-```sh
-nix run github:b0o/rex-wine-flake
-```
+`nix run` needs nothing else, and you don't need to allow unfree packages.
+Wine's prefix is in `~/.local/share/rex-wine`.
 
-The first start takes about half a minute while Wine sets up its prefix in
-`~/.local/share/rex-wine`. You don't need to allow unfree packages.
-
-### With Home Manager
+### Home Manager
 
 ```nix
 # flake.nix
@@ -120,7 +153,7 @@ inputs.rex-wine = {
 ```
 
 This installs the `rex-wine` command and a "Rex (Windows)" desktop entry. The
-window's app ID is `rexapp.exe`.
+window's app ID is `rexapp.exe`. See [Options](#options) for the rest.
 
 You can also set `inputs.nixpkgs.follows = "nixpkgs"`. Nix then rebuilds the
 two patched Wine libraries against your Wine (about 80 seconds), provided the
@@ -128,11 +161,30 @@ patches still apply to it.
 
 ### As a package or overlay
 
-`packages.x86_64-linux.rex-wine` takes the options below as `.override`
+`packages.x86_64-linux.rex-wine` takes the [options](#options) as `.override`
 arguments. `overlays.default` adds `rex-wine`, `rex-wine-app`,
 `rex-wine-fetch-app`, `wine-wayland-patched` and `rexWinePackages`. With the
 overlay, your nixpkgs must allow the unfree `rexapp.exe`, `rex-wine-app` and
 `rex-wine`.
+
+### Binary cache (optional)
+
+Building the two patched Wine libraries takes a minute or two. CI puts this
+flake's patched Wine in a public Cachix cache; it holds only Wine, never Rex
+for Windows. To download it instead of building it, add the cache to your
+Nix settings (for example on NixOS):
+
+```nix
+nix.settings = {
+  extra-substituters = [ "https://rex-wine.cachix.org" ];
+  extra-trusted-public-keys = [
+    "rex-wine.cachix.org-1:uO/GaLHixJlDUnqNWQIygR50e600qLf5guzI25Zqc0w="
+  ];
+};
+```
+
+or run `cachix use rex-wine`. It only helps with this flake's own nixpkgs, so
+not with `inputs.nixpkgs.follows`.
 
 ## Configuration
 
@@ -155,7 +207,7 @@ Under `programs.rex-wine`:
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
 | `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. |
-| `app.hash`, `app.version` | `null` | Use a build other than the pinned one. |
+| `app.hash`, `app.version` | `null` | Use a build other than the pinned one ([Which build you get](#which-build-you-get)). |
 
 `package` and the read-only `finalPackage` are also available.
 
@@ -243,7 +295,7 @@ part in detail, along with measurements and testing notes.
 
 | Symptom | Fix |
 | --- | --- |
-| Build fails: *isn't in the Nix store yet* | Run `fetch-app`. |
+| Build fails: *isn't in the Nix store yet* | Run `fetch-app` ([After updating the flake](#after-updating-the-flake)). |
 | *no Rex server at …* | Start the Rex server, or set `serverSocket`. |
 | *the bridge didn't start* | Check `bridge.log`, run `rex-wine --stop`, then try again. |
 | New tabs fail or try to run PowerShell | Make sure `defaultShell` is on your `PATH`. |
@@ -259,8 +311,27 @@ part in detail, along with measurements and testing notes.
 ## Updating
 
 Update the flake input and, if the pinned build changed, run `fetch-app`
-again. Maintainers: see [docs/updating.md](docs/updating.md) and
-[ROADMAP.md](ROADMAP.md).
+again ([After updating the flake](#after-updating-the-flake)). Maintainers:
+see [docs/updating.md](docs/updating.md) and [ROADMAP.md](ROADMAP.md).
+
+## Project status
+
+This flake exists only to bridge a gap, and parts of it only to cope with the
+alpha's privacy:
+
+- **While Rex for Windows is a private alpha,** its download link, update
+  feed and update key are private. That's why `fetch-app` exists, why the
+  app is pinned by hash rather than downloaded, and why the repository and
+  CI go out of their way never to reveal those addresses. Once the client is
+  publicly available, that machinery can go and the app can be fetched
+  normally.
+- **Once Rex has a stable public Linux client,** this flake has no reason to
+  exist, and the repository will be archived.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). It covers the checks to run and the
+rules for keeping the alpha's private details out of the repository.
 
 ## License
 
