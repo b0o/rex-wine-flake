@@ -89,13 +89,20 @@ app loads, in a helper program, or in configuration.
 - **The download is the app.** It's `rexapp.exe` itself, not an installer; it
   runs directly. (It does have its own `--install` / `--uninstall` flags,
   which aren't needed.)
-- **Update feed.** The app's own updater reads an RSS-style XML feed. Each
-  `<item>` has a `version` (build number), a `shortVersionString` (e.g.
-  `0.1.1`), and an `enclosure` with the download, its length, and an
-  `edSignature`; the scripts match these by name, ignoring their XML
-  namespace. The feed is private too; the maintainers' update script reads its
-  address from the environment.
-- **Verify signatures like the app does.** The enclosure is signed with
+- **Update feed.** The app's own updater reads an XML feed that lists recent
+  builds (15 at the time of writing), each with its build number, version,
+  download, size and Ed25519 signature. The feed is private too; the
+  maintainers' update script reads its address from the environment.
+  The app contains the feed's address. Other text in the app could look
+  like it, so the update script records `feedTag` in `sources.json`: an HMAC
+  of the address, keyed with a SHA-256 of a fixed prefix and the whole file.
+  That isn't the file's published hash, so only someone with the file can
+  test a guessed address against the tag. `rex-wine-fetch-app` uses it to
+  pick the address out of the pinned build and saves it in the user's config
+  directory, so later the exact pinned build can be fetched from the feed
+  and checked against its hash. Every address either script requests, and
+  every redirect, must be `https` on `superlogical.com`.
+- **Verify signatures like the app does.** Each download is signed with
   Ed25519, with a key built into the app (it isn't published, so it's kept
   out of the repo as well). Verify with OpenSSL by wrapping the raw 32-byte
   key in an SPKI DER header (`30 2a 30 05 06 03 2b 65 70 03 21 00` + key) and

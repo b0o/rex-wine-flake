@@ -39,7 +39,8 @@ in
 
           nix run ${flakeRef}#fetch-app
 
-        which asks for the download link or the downloaded file.
+        If it has saved the app's update feed, it downloads the pinned build
+        from it; otherwise it asks for the download link or the downloaded file.
       '';
     };
     dontUnpack = true;
