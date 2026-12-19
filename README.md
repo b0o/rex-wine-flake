@@ -34,8 +34,13 @@ Linux server; the Windows app only provides the interface.
 
 ### 1. Add the app to your Nix store
 
-Rex for Windows is available to testers who enroll; instructions are in the
-[Rex Discord](https://www.superlogical.com/rex/docs/community/discord.md).
+> [!WARNING]
+> Rex for Windows is in a private alpha, available only to testers who enroll.
+> To enroll, first join the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord),
+> then follow the enrollment instructions there (see
+> [Installation](https://www.superlogical.com/rex/docs/installation)). Expect
+> bugs and frequent changes.
+
 The download is private, so this flake doesn't fetch it. Instead, add it to
 your Nix store once:
 
