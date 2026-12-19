@@ -84,7 +84,7 @@
         inherit pkgs;
         modules =
           [
-            self.homeManagerModules.default
+            self.homeModules.default
             {
               home = {
                 username = "test";
@@ -109,7 +109,13 @@
         {
           programs.rex-wine = {
             defaultShell = "nu";
+            defaultShellArgs = ["--login" "a b"];
             dataDir = "/home/test/rex-data";
+            socket = "/run/test/rex.sock";
+            settings.fallback_fonts = ["A" "B C"];
+            extraArgs = ["--extra"];
+            environment.DXVK_HUD = "fps";
+            desktopEntry.name = "Rex Test";
             palettes.test = {
               name = "Test";
               colors = ["#000000" "#ffffff"];
@@ -121,6 +127,10 @@
     # Manager prints a configuration's warnings whenever it's read, so the
     # check prints the expected warning once.
     forcedWarnings = (homeManager [{programs.ssh.includes = lib.mkForce ["other"];}]).config.warnings;
+    # A relative dataDir fails.
+    relativeDataDir =
+      (builtins.tryEval
+        (homeManager [{programs.rex-wine.dataDir = "~/rex";}]).config.home.packages).success;
     forcedWithFile =
       (homeManager [
         ({config, ...}: {
@@ -137,6 +147,8 @@
         assert lib.assertMsg (hm.warnings == []) "unexpected warnings: ${toString hm.warnings}";
         assert lib.assertMsg (lib.length forcedWarnings == 1) "no warning for a forced programs.ssh.includes";
         assert lib.assertMsg (forcedWithFile.warnings == []) "a warning although ssh.configFile is included";
+        assert lib.assertMsg (!relativeDataDir) "a relative dataDir was accepted";
+        assert lib.assertMsg (lib.any (p: lib.getName p == "rex-wine-fetch-app") hm.home.packages) "fetch-app isn't installed";
           pkgs.runCommand "home-manager-module-check" {
             launcher = "${finalPackage}/bin/rex-wine";
             wine = scope.wine-wayland-patched;
@@ -149,7 +161,12 @@
             # The patched Wine, not nixpkgs' own.
             grep -q "$wine/bin" $launcher
             grep -q -- '--config:default_shell=nu' $launcher
-            grep -q -- '--config:shells.nu.command=nu' $launcher
+            grep -qF -- "'--config:shells.nu.command=nu --login \"a b\"'" $launcher
+            grep -qF -- "'--config:fallback_fonts=[A, B C]'" $launcher
+            grep -qF -- "--extra" $launcher
+            grep -qF -- 'export DXVK_HUD=fps' $launcher
+            grep -qF -- '/run/test/rex.sock' $launcher
+            grep -q '^Name=Rex Test$' ${finalPackage}/share/applications/rex-wine.desktop
             grep -q 'palettes/test.ini' $launcher
             grep -qE "^ *data='?/home/test/rex-data'?$" $launcher
             grep -q 'vsync = false' $(grep -o '/nix/store/[^ ]*-rex-wine-initial-config.ini' $launcher | head -1)

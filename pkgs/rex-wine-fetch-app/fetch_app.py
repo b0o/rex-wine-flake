@@ -27,7 +27,8 @@ it matches the pinned hash.
 Errors never print a link or an address, not even in a traceback.
 
 The package's wrapper sets REX_WINE_SOURCES (the pinned build's sources.json),
-REX_WINE_FLAKE_REF, and a default SSL_CERT_FILE.
+REX_WINE_FLAKE_REF and REX_WINE_FLAKE_REV (the flake and its revision, for
+the commands it prints), and a default SSL_CERT_FILE.
 """
 
 import argparse
@@ -497,6 +498,7 @@ def main() -> None:
 
     sources = json.loads(Path(os.environ["REX_WINE_SOURCES"]).read_text())
     flake_ref = os.environ.get("REX_WINE_FLAKE_REF", "<this flake>")
+    flake_rev = os.environ.get("REX_WINE_FLAKE_REV", "")
 
     source: str | None = args.source
     feed = None if source else saved_feed()
@@ -557,7 +559,7 @@ A build rex-wine wasn't tested with may not work under Wine, and some of its
 features may need a newer Rex server.""")
     print()
     print("The store keeps it while something uses it. If it's garbage-collected, run")
-    print(f"nix run {flake_ref}#fetch-app again.")
+    print(f"nix run {flake_ref}{'/' + flake_rev if flake_rev else ''}#fetch-app again.")
 
 
 def history_url(flake_ref: str) -> str | None:

@@ -16,7 +16,14 @@
     self,
     nixpkgs,
     flake-parts,
-  }:
+  }: let
+    # Commands printed for users name this revision, which pins the same
+    # build (none for a dirty tree).
+    scopeArgs = {
+      flakeRef = "github:b0o/rex-wine-flake";
+      flakeRev = self.rev or null;
+    };
+  in
     flake-parts.lib.mkFlake {inherit inputs;} {
       imports = [flake-parts.flakeModules.partitions];
 
@@ -46,7 +53,7 @@
             config.allowUnfreePredicate = p:
               lib.elem (lib.getName p) ["rexapp.exe" "rex-wine-app" "rex-wine"];
           };
-          scope = pkgs.callPackage ./pkgs {flakeRef = "github:b0o/rex-wine-flake";};
+          scope = pkgs.callPackage ./pkgs scopeArgs;
         };
 
         packages = {
@@ -113,16 +120,18 @@
         # Users of the overlay need to allow the unfree rexapp.exe,
         # rex-wine-app and rex-wine.
         overlays.default = final: _prev: let
-          s = final.callPackage ./pkgs {flakeRef = "github:b0o/rex-wine-flake";};
+          s = final.callPackage ./pkgs scopeArgs;
         in {
           rexWinePackages = s;
           inherit (s) rex-wine rex-wine-app rex-wine-fetch-app wine-wayland-patched;
         };
 
-        homeManagerModules = rec {
+        homeModules = rec {
           rex-wine = import ./modules/home-manager.nix {inherit self;};
           default = rex-wine;
         };
+        # The older name.
+        homeManagerModules = self.homeModules;
       };
     };
 }

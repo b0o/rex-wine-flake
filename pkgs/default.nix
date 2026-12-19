@@ -3,9 +3,12 @@
   lib,
   newScope,
   flakeRef ? "github:b0o/rex-wine-flake",
+  # The flake's revision, if known, so that commands printed for users run the
+  # same revision (and so pin the same build).
+  flakeRev ? null,
 }:
 lib.makeScope newScope (self: {
-  inherit flakeRef;
+  inherit flakeRef flakeRev;
   wine-wayland-patched = self.callPackage ./wine-wayland-patched {};
   rex-bridge = self.callPackage ./rex-bridge {};
   rex-normaliz-proxy = self.callPackage ./rex-normaliz-proxy {};

@@ -12,6 +12,7 @@
   hash ? null,
   version ? null,
   flakeRef ? "github:b0o/rex-wine-flake",
+  flakeRev ? null,
 }: let
   sources = lib.importJSON ./sources.json;
   pinned = hash == null;
@@ -37,7 +38,7 @@ in
         Rex for Windows is in alpha and available to testers who enroll (see
         the Rex Discord). Download it from Superlogical, then add it with:
 
-          nix run ${flakeRef}#fetch-app
+          nix run ${flakeRef}${lib.optionalString (flakeRev != null) "/${flakeRev}"}#fetch-app
 
         If it has saved the app's update feed, it downloads the pinned build
         from it; otherwise it asks for the download link or the downloaded file.
