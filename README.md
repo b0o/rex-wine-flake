@@ -1,9 +1,13 @@
-# rex-wine-flake
+# Rex Wine Flake
+
+**Run the official Rex Windows client on Linux!**
 
 [![CI](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml/badge.svg)](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml)
 [![Rex Windows client](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2F.github%2Fbadges%2Frex-wine-app.json)](https://www.superlogical.com/rex/changelog?platform=windows)
 [![Minimum Rex server](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.server&label=Rex%20server)](pkgs/rex-wine-app/sources.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+---
 
 A Nix flake for Superlogical's [Rex](https://www.superlogical.com/rex) for Windows client
 on Linux, under Wine, connected to the Rex server on your Linux machine.
@@ -15,9 +19,8 @@ and a launcher. The app itself is unmodified; sessions, shells and your
 `init.lua` stay with the Linux server.
 
 > [!NOTE]
-> This is an unofficial project, not affiliated with or supported by
-> Superlogical, and it's temporary: once Rex has a stable public Linux client,
-> it will be archived ([Project status](#project-status)).
+> *This is an unofficial project, not affiliated with or endorsed by
+> Superlogical.*
 
 ## Quick start
 
