@@ -86,8 +86,8 @@ static DWORD WINAPI copy_stdin(void *arg)
 
 int main(void)
 {
-	spawnvp = (spawnvp_fn)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
-		"__wine_unix_spawnvp");
+	spawnvp = (spawnvp_fn)(void *)GetProcAddress(
+		GetModuleHandleW(L"ntdll.dll"), "__wine_unix_spawnvp");
 	dos_name_fn dos_name = (dos_name_fn)(void *)GetProcAddress(
 		GetModuleHandleW(L"kernel32.dll"), "wine_get_dos_file_name");
 	if (!spawnvp || !dos_name) {
@@ -110,8 +110,8 @@ int main(void)
 	DWORD dlen = GetEnvironmentVariableA("XDG_RUNTIME_DIR", dir, sizeof dir);
 	if (!dlen || dlen >= sizeof dir) strcpy(dir, "/tmp");
 	if (snprintf(unix_path, sizeof unix_path, "%s/rex-unix-exec-%lu-%lu.sock", dir,
-		    (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount())
-		>= (int)sizeof unix_path) {
+		    (unsigned long)GetCurrentProcessId(),
+		    (unsigned long)GetTickCount()) >= (int)sizeof unix_path) {
 		fprintf(stderr, "unix-exec: socket path too long\n");
 		return 127;
 	}
@@ -129,7 +129,7 @@ int main(void)
 	strcpy(addr.sun_path, win_path8);
 	DeleteFileW(win_path);
 	if (listener == INVALID_SOCKET || bind(listener, (struct sockaddr *)&addr, sizeof addr) ||
-	    listen(listener, 1)) {
+		listen(listener, 1)) {
 		fprintf(stderr, "unix-exec: can't listen on %s (error %d)\n", unix_path,
 			WSAGetLastError());
 		return 127;

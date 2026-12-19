@@ -28,13 +28,15 @@ typedef struct {
 
 static char sock_path[108];
 
-static void die(const char *what) {
+static void die(const char *what)
+{
 	fprintf(stderr, "rex-bridge: %s failed (error %lu)\n", what, GetLastError());
 	ExitProcess(1);
 }
 
 // The value after a command-line option, or NULL.
-static const wchar_t *option(const wchar_t *name) {
+static const wchar_t *option(const wchar_t *name)
+{
 	int argc;
 	LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 	for (int i = 1; argv && i + 1 < argc; i++)
@@ -42,7 +44,8 @@ static const wchar_t *option(const wchar_t *name) {
 	return NULL;
 }
 
-static void mark_ready(void) {
+static void mark_ready(void)
+{
 	const wchar_t *path = option(L"--ready");
 	if (!path) return;
 	HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
@@ -50,7 +53,8 @@ static void mark_ready(void) {
 }
 
 // Blocking read or write on an overlapped pipe handle.
-static BOOL pipe_io(HANDLE pipe, BOOL write, void *buf, DWORD len, DWORD *done) {
+static BOOL pipe_io(HANDLE pipe, BOOL write, void *buf, DWORD len, DWORD *done)
+{
 	OVERLAPPED o = {0};
 	o.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
 	if (!o.hEvent) return FALSE;
@@ -69,7 +73,8 @@ typedef struct {
 
 // Server to app. When the server hangs up, cancel the pending pipe read until
 // the other direction notices, so the app sees the connection drop.
-static DWORD WINAPI server_to_app(LPVOID arg) {
+static DWORD WINAPI server_to_app(LPVOID arg)
+{
 	conn *c = arg;
 	char buf[BUF_SIZE];
 	int n;
@@ -86,13 +91,16 @@ done:
 	return 0;
 }
 
-static DWORD WINAPI serve(LPVOID arg) {
+static DWORD WINAPI serve(LPVOID arg)
+{
 	conn c = {arg, INVALID_SOCKET, 0};
 	c.sock = socket(AF_UNIX, SOCK_STREAM, 0);
 	sockaddr_unix addr = {AF_UNIX, {0}};
 	memcpy(addr.sun_path, sock_path, sizeof addr.sun_path);
-	if (c.sock == INVALID_SOCKET || connect(c.sock, (struct sockaddr *)&addr, sizeof addr) != 0) {
-		fprintf(stderr, "rex-bridge: cannot connect to %s (error %d)\n", sock_path, WSAGetLastError());
+	if (c.sock == INVALID_SOCKET ||
+		connect(c.sock, (struct sockaddr *)&addr, sizeof addr) != 0) {
+		fprintf(stderr, "rex-bridge: cannot connect to %s (error %d)\n", sock_path,
+			WSAGetLastError());
 		if (c.sock != INVALID_SOCKET) closesocket(c.sock);
 		DisconnectNamedPipe(c.pipe);
 		CloseHandle(c.pipe);
@@ -123,7 +131,8 @@ static DWORD WINAPI serve(LPVOID arg) {
 	return 0;
 }
 
-int main(void) {
+int main(void)
+{
 	CreateMutexW(NULL, FALSE, L"Local\\rex-bridge");
 	if (GetLastError() == ERROR_ALREADY_EXISTS) {
 		mark_ready();
@@ -156,15 +165,17 @@ int main(void) {
 	wchar_t sddl[400];
 	_snwprintf(sddl, 400, L"O:%lsD:P(A;;GA;;;%ls)", sid, sid);
 	SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, FALSE};
-	if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1,
-			&sa.lpSecurityDescriptor, NULL))
+	if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+		    sddl, SDDL_REVISION_1, &sa.lpSecurityDescriptor, NULL))
 		die("building the pipe's security descriptor");
 
 	BOOL first = TRUE;
 	for (;;) {
 		HANDLE pipe = CreateNamedPipeW(name,
-			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
-			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
+				(first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
+			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT |
+				PIPE_REJECT_REMOTE_CLIENTS,
 			PIPE_UNLIMITED_INSTANCES, BUF_SIZE, BUF_SIZE, 0, &sa);
 		if (pipe == INVALID_HANDLE_VALUE) {
 			if (first) die("CreateNamedPipe");

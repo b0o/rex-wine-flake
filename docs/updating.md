@@ -111,12 +111,13 @@ changes, so users see a short delay once.
 
 ## Development
 
-`nix develop` provides ruff, ty and a Python with the scripts' libraries.
-`nix flake check` (and CI) runs `ruff check`, `ruff format --check` and
-`ty check`, configured in `pyproject.toml`; warnings fail too.
+`nix develop` provides ruff, ty and a Python with the scripts' libraries, and
+installs the pre-commit hook that runs them (see
+[CONTRIBUTING.md](../CONTRIBUTING.md#making-changes)). `nix flake check` (and
+CI) runs `ruff check`, `ruff format` and `ty check`, configured in
+`pyproject.toml`; warnings fail too.
 
 ```sh
-nix develop -c ruff format .
-nix develop -c ruff check --fix .
+nix fmt .            # runs ruff format and ruff check --fix, among others
 nix develop -c ty check
 ```

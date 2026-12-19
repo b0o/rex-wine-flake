@@ -30,6 +30,7 @@ or an X11 session, and a running Rex server (at least the version in
    [Rex Discord](https://www.superlogical.com/rex/docs/community/discord) and
    enroll as a tester (see Rex's
    [Installation](https://www.superlogical.com/rex/docs/installation) page).
+
 2. **Add the app to your Nix store.** Copy the link to the Windows *client*
    app (not the Windows server) from the
    [Installation](https://www.superlogical.com/rex/docs/installation) page,
@@ -42,6 +43,7 @@ or an X11 session, and a running Rex server (at least the version in
    It checks Superlogical's signature, and remembers where to get later
    builds, so you only need the link once
    ([details](#getting-the-app)).
+
 3. **Run it.**
 
    ```sh
@@ -93,6 +95,7 @@ build, which may be newer than the one this flake pins. `fetch-app` tells you
 which case you're in:
 
 - **It's the pinned build.** You're done.
+
 - **It's a different build.** `fetch-app` still adds it to your Nix store and
   prints its hash, but rex-wine won't use it on its own. If the signature
   check passed, it's an official build, most likely a newer one. Either wait
@@ -241,7 +244,7 @@ These environment variables override one start:
 If you maintain `~/.ssh/config` yourself and use `ControlMaster`, add this at
 the top so `ssh://` hosts work:
 
-```
+```text
 Match exec "test -n \"$WINEPREFIX\""
   ControlMaster no
   ControlPath none

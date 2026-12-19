@@ -12,16 +12,35 @@ of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
 
 ## Making changes
 
-- Run `nix fmt .` and `nix flake check` before you open a pull request. The
-  checks build everything but the app itself, run shellcheck on the launcher,
-  check the Home Manager module, and run ruff and ty on the Python scripts.
-- `nix develop` provides ruff, ty and a Python with the scripts' libraries
-  (see [docs/updating.md](docs/updating.md#development)).
+- Run `nix fmt .` and `nix flake check` before you open a pull request.
+  `nix fmt` formats Nix, Python, C and Markdown. The checks build everything
+  but the app itself, run shellcheck on the launcher, check the Home Manager
+  module, and run the linters and formatters below on every file.
+
+- `nix develop` installs them as a pre-commit hook, so a commit runs them on
+  the files it changes; run them on everything with `pre-commit run -a`. It
+  also provides the tools and a Python with the scripts' libraries (see
+  [docs/updating.md](docs/updating.md#development)).
+
+  | Files          | Tools                      | Settings         |
+  | -------------- | -------------------------- | ---------------- |
+  | Nix            | alejandra, statix, deadnix |                  |
+  | Python         | ruff, ty                   | `pyproject.toml` |
+  | C              | clang-format               | `.clang-format`  |
+  | Markdown       | rumdl                      | `.rumdl.toml`    |
+  | GitHub Actions | actionlint, zizmor         |                  |
+
+  Every file is also checked for merge-conflict markers, large files, valid
+  JSON, YAML and TOML, a final newline and trailing whitespace (patches
+  excepted). The hooks are configured in `flake.nix`.
+
 - Use [conventional commits](https://www.conventionalcommits.org/), e.g.
   `fix(launcher): …` or `docs(readme): …`.
+
 - Don't rebuild all of Wine: the patches only touch `win32u.so` and
   `winewayland.so`, and only those two are rebuilt
   ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
+
 - Keep the docs in step with the code. The README is for users; details go
   in [docs/](docs/).
 

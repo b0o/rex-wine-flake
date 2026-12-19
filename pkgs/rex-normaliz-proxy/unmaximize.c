@@ -100,11 +100,13 @@ static void *hook_import(HMODULE module, const char *dll, const char *name, void
 	if (!dir->VirtualAddress) return NULL;
 	for (imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); imp->Name; imp++) {
 		if (lstrcmpiA((const char *)(base + imp->Name), dll)) continue;
-		IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
+		IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base +
+			(imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
 		IMAGE_THUNK_DATA *addrs = (IMAGE_THUNK_DATA *)(base + imp->FirstThunk);
 		for (; names->u1.AddressOfData; names++, addrs++) {
 			if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
-			IMAGE_IMPORT_BY_NAME *by_name = (IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData);
+			IMAGE_IMPORT_BY_NAME *by_name =
+				(IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData);
 			if (lstrcmpA((const char *)by_name->Name, name)) continue;
 			void *orig = (void *)addrs->u1.Function;
 			DWORD old;
@@ -149,7 +151,7 @@ static FARPROC kernelbase(const char *name)
 
 int WINAPI shim_IdnToAscii(DWORD flags, const WCHAR *src, int srclen, WCHAR *dst, int dstlen)
 {
-	static int(WINAPI *real)(DWORD, const WCHAR *, int, WCHAR *, int);
+	static int(WINAPI * real)(DWORD, const WCHAR *, int, WCHAR *, int);
 	if (!real) real = (void *)kernelbase("IdnToAscii");
 	if (!real) {
 		SetLastError(ERROR_PROC_NOT_FOUND);
@@ -160,7 +162,7 @@ int WINAPI shim_IdnToAscii(DWORD flags, const WCHAR *src, int srclen, WCHAR *dst
 
 int WINAPI shim_IdnToUnicode(DWORD flags, const WCHAR *src, int srclen, WCHAR *dst, int dstlen)
 {
-	static int(WINAPI *real)(DWORD, const WCHAR *, int, WCHAR *, int);
+	static int(WINAPI * real)(DWORD, const WCHAR *, int, WCHAR *, int);
 	if (!real) real = (void *)kernelbase("IdnToUnicode");
 	if (!real) {
 		SetLastError(ERROR_PROC_NOT_FOUND);

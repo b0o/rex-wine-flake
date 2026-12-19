@@ -8,12 +8,18 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Linters and formatters, as pre-commit hooks and a flake check.
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = {
     self,
     nixpkgs,
     home-manager,
+    git-hooks,
   }: let
     inherit (nixpkgs) lib;
     system = "x86_64-linux";
@@ -36,12 +42,65 @@
 
     # The Python scripts' libraries, for ty and the dev shell.
     python = pkgs.python3.withPackages (ps: [ps.cryptography ps.pefile ps.signify]);
-    pythonSources = lib.fileset.toSource {
-      root = ./.;
-      fileset = lib.fileset.unions [
-        ./pyproject.toml
-        (lib.fileset.fileFilter (f: f.hasExt "py") ./.)
-      ];
+
+    # Installed as a pre-commit hook by `nix develop`, and run on every file by
+    # `nix flake check`. Run them all by hand with `pre-commit run -a`; `nix fmt`
+    # runs those that fix files (not the linters with `formatter = false`).
+    preCommit = git-hooks.lib.${system}.run {
+      src = ./.;
+      hooks = {
+        # Nix
+        alejandra.enable = true;
+        statix = {
+          enable = true;
+          formatter = false;
+        };
+        deadnix = {
+          enable = true;
+          formatter = false;
+        };
+
+        # Python (settings in pyproject.toml)
+        ruff.enable = true;
+        ruff-format.enable = true;
+        ty = {
+          enable = true;
+          formatter = false;
+          settings.python = "${python}";
+        };
+
+        # C (settings in .clang-format)
+        clang-format = {
+          enable = true;
+          types_or = lib.mkForce ["c"];
+        };
+
+        # Markdown (settings in .rumdl.toml)
+        rumdl = {
+          enable = true;
+          package = pkgs.rumdl;
+          entry = "${pkgs.rumdl}/bin/rumdl check --fix";
+        };
+
+        # GitHub Actions
+        actionlint.enable = true;
+        zizmor.enable = true;
+
+        # Every file. Patches keep their whitespace: it's part of the diff.
+        check-added-large-files.enable = true;
+        check-merge-conflicts.enable = true;
+        check-json.enable = true;
+        check-toml.enable = true;
+        check-yaml.enable = true;
+        end-of-file-fixer = {
+          enable = true;
+          excludes = ["\\.patch$"];
+        };
+        trim-trailing-whitespace = {
+          enable = true;
+          excludes = ["\\.patch$"];
+        };
+      };
     };
   in {
     packages.${system} = {
@@ -95,14 +154,7 @@
         rex-wine-fetch-app
         rex-wine-update
         ;
-      python = pkgs.runCommand "python-check" {nativeBuildInputs = [pkgs.ruff pkgs.ty];} ''
-        cd ${pythonSources}
-        export HOME=$TMPDIR RUFF_CACHE_DIR=$TMPDIR/ruff
-        ruff check --no-cache .
-        ruff format --no-cache --check .
-        ty check --python ${python} .
-        touch $out
-      '';
+      pre-commit = preCommit;
 
       # The launcher (and its shellcheck) with a stand-in app.
       rex-wine-launcher = launcherCheck;
@@ -157,9 +209,23 @@
     };
 
     devShells.${system}.default = pkgs.mkShell {
-      packages = [python pkgs.ruff pkgs.ty pkgs.alejandra];
+      inherit (preCommit) shellHook;
+      packages = [python] ++ preCommit.enabledPackages;
     };
 
-    formatter.${system} = pkgs.alejandra;
+    # The hooks' formatter takes only files; this also takes directories, as in
+    # `nix fmt .`, and formats the tracked files in them.
+    formatter.${system} = pkgs.writeShellApplication {
+      name = "rex-wine-fmt";
+      runtimeInputs = [pkgs.git];
+      text = ''
+        fmt=${lib.getExe preCommit.config.formatter}
+        if [ "$#" -eq 0 ]; then exec "$fmt"; fi
+        mapfile -t files < <(git ls-files --full-name -- "$@")
+        if [ "''${#files[@]}" -eq 0 ]; then exit 0; fi
+        cd "$(git rev-parse --show-toplevel)"
+        exec "$fmt" "''${files[@]}"
+      '';
+    };
   };
 }

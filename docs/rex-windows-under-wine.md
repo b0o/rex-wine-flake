@@ -85,7 +85,7 @@ app loads, in a helper program, or in configuration.
   Enrolled testers download the newest build from Superlogical. The download
   is private, so this flake never contains it or its address: the user adds
   the file to their Nix store (`rex-wine-fetch-app`), and the package only
-  pins its hash ([README](../README.md#getting-rex-for-windows)).
+  pins its hash ([README](../README.md#getting-the-app)).
 - **The download is the app.** It's `rexapp.exe` itself, not an installer; it
   runs directly. (It does have its own `--install` / `--uninstall` flags,
   which aren't needed.)
@@ -602,17 +602,21 @@ computer … no ssh on PATH or at C:\windows\System32\OpenSSH\ssh.exe"*.
   reports as `ssh tunnel failed … exit status 0`. Disable multiplexing for ssh
   started from Wine, e.g. at the *top* of `~/.ssh/config` (ssh uses the first
   value it finds):
-  ```
+
+  ```text
   Match exec "test -n \"$WINEPREFIX\""
     ControlMaster no
     ControlPath none
   ```
+
   (`WINEPREFIX` is in the environment of programs Wine starts.)
+
 - **Use an ssh config alias for anything special.** Because of `BatchMode`, a
   host that needs a specific key, port or agent should be configured as a
   `Host` alias, and the app given `ssh://user@alias`. In our case the remote Rex
   port only accepted a dedicated key, and `ssh://user@host:port` offered the
   wrong keys and was refused (the same failure happened outside Wine).
+
 - After fixing these, the Windows `rex.exe` under Wine listed the remote
   server's sessions over the tunnel, the app connected, and the tunnel's ssh
   exited cleanly with the app (no leftover processes or sockets).
