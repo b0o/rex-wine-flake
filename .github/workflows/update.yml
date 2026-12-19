@@ -79,7 +79,7 @@ jobs:
           body: |
             Pins Rex for Windows **${{ steps.update.outputs.full_version }}** (build ${{ steps.update.outputs.build }}, version ${{ steps.update.outputs.version }}), released ${{ steps.update.outputs.released }}.
 
-            - Needs Rex server **${{ steps.update.outputs.server }}** or newer.
+            - Built from Rex **${{ steps.update.outputs.server }}**, the version of the Windows server bundled in the app (rex-wine doesn't use it; newer app features may need a recent Linux server).
             - Size and Ed25519 signature checked against the update feed; the `normaliz.dll` proxy's imports are still there; the feed address inside the app is unchanged.
             - Built with `nix build .#rex-wine` in this run.
 

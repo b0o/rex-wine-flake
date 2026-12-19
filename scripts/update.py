@@ -224,7 +224,8 @@ class Item:
         version = child_text(self.element, "shortVersionString")
         url = (enclosure.get("url") or "").strip()
         length = (enclosure.get("length") or "").strip()
-        # The Rex release the build was made from: the oldest server it supports.
+        # The Rex release the build was made from: the bundled Windows server's
+        # version. Not a minimum; the app works with older servers, minus features.
         match = re.search(r"Rex (\d+\.\d+\.\d+[^\s<]*)", self.element.findtext("description") or "")
         server = match.group(1) if match else ""
         try:
@@ -238,7 +239,7 @@ class Item:
         if released.tzinfo is None:
             fail(f"build {build}'s release date in the update feed has no time zone")
         if not VERSION.fullmatch(version) or not VERSION.fullmatch(server):
-            fail(f"build {build}'s version or minimum server in the update feed is malformed")
+            fail(f"build {build}'s version or Rex release in the update feed is malformed")
         if not length.isdecimal() or not 0 < int(length) <= MAX_APP:
             fail(f"build {build}'s size in the update feed is malformed")
         if len(signature) != 64:
@@ -510,7 +511,7 @@ def main() -> None:
     add_to_store(data)
     print(
         f"pinned build {item.build} ({full_version}, released "
-        f"{item.released:%Y-%m-%d}, needs Rex server {item.server} or newer)"
+        f"{item.released:%Y-%m-%d}, built from Rex {item.server})"
     )
     github_output(
         build=item.build,

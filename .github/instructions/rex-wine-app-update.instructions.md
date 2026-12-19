@@ -18,8 +18,8 @@ following hold; otherwise request changes and say which check failed.
 - `channel` is unchanged from the base branch.
 - `build` is an integer greater than on the base branch.
 - `version` and `server` are release versions such as `0.1.1` or
-  `1.0.2-preview.3`: only digits, letters, `.`, `+` and `-`. `server` is not
-  older than on the base branch.
+  `1.0.2-preview.3`: only digits, letters, `.`, `+` and `-`. `server` (the
+  Rex release the app was built from) is not older than on the base branch.
 - `fullVersion` is `version`, or `version` followed by `-` and more of the
   same characters, such as `0.1.1-preview.59`.
 - `released` is a UTC time such as `2026-12-18T20:46:17Z`, not older than on

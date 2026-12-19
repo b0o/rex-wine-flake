@@ -12,8 +12,9 @@ from the GitHub API and nothing from the pull request's checkout:
 - its title is the update workflow's, for the build it pins;
 - it changes only pkgs/rex-wine-app/sources.json and the README's badge,
   .github/badges/rex-wine-app.json; the new sources.json has the expected
-  keys and formats, the same channel, a newer build, a server and a release
-  date that aren't older than on the default branch, and the badge says
+  keys and formats, the same channel, a newer build, a Rex release (server)
+  and a release date that aren't older than on the default branch, and the
+  badge says
   exactly what update.py writes for it;
 - the ci workflow's check and app jobs passed on its head commit;
 - Copilot approved its head commit, and no review requests changes.
@@ -149,7 +150,7 @@ def check_sources(new: dict, old: dict) -> int:
     if new["hash"] == old.get("hash"):
         skip("the hash didn't change")
     if semver(new["server"]) < semver(old.get("server", "0.0.0")):
-        skip("the minimum server is older than the pinned one's")
+        skip("the Rex release it was built from is older than the pinned one's")
     full = new["fullVersion"]
     if not isinstance(full, str) or not VERSION.fullmatch(full):
         skip("fullVersion is malformed")

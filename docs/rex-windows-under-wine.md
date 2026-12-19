@@ -73,9 +73,12 @@ app loads, in a helper program, or in configuration.
 
 - **Wine version matters.** Nixpkgs' *stable* Wine 11.0 predates fixes the app
   relies on; everything here used the 11.x development series via Staging.
-- **Server version matters.** Each app build is made from a particular Rex
-  release and needs that server or newer (the update feed's item description
-  names it; see [§3](#3-getting-and-pinning-the-app)).
+- **Server version.** Each app build is made from a particular Rex release,
+  whose Windows server it bundles (the update feed's item description names
+  it; see [§3](#3-getting-and-pinning-the-app)). That isn't a minimum: the app
+  checks the server's API revision and works with older servers, but turns
+  off features they lack ("A newer version of the Rex server is required to
+  use this feature"). A recent Linux server gets the most out of it.
 - Only `x86_64-linux` was tested.
 
 ## 3. Getting and pinning the app
@@ -117,8 +120,10 @@ app loads, in a helper program, or in configuration.
   trusted-root list (the one Windows uses), and requires that signer, since
   any certificate from those roots would otherwise pass. It doesn't check
   revocation lists. Wine itself never checks signatures.
-- **Minimum server.** The feed item's description names the Rex release the
-  build came from ("Rex 1.0.2-preview.3"); treat that as the minimum server.
+- **Bundled server version.** The feed item's description names the Rex
+  release the build came from ("Rex 1.0.2-preview.3"): the version of the
+  Windows server inside the app, which rex-wine never runs. It's recorded as
+  `server`, for reference only; it isn't the oldest server the app accepts.
 - **Turn off the app's own updater** (`updates.check_automatically`,
   `updates.download_automatically`, `updates.install_automatically` = false):
   the package manager owns the version, and a self-updating binary inside a
@@ -751,7 +756,7 @@ Facts that make this safe and some limits:
 | `unix-exec` | `pkgs/rex-unix-exec` | [§12](#12-remote-hosts-over-ssh) |
 | Launcher | `pkgs/rex-wine` | [§14](#14-wine-prefix-and-process-lifecycle); options are its `override` arguments. |
 | Home Manager module | `modules/home-manager.nix` | `programs.rex-wine`, including the ssh block from [§12.3](#123-ssh-config-gotchas). |
-| Updates | `scripts/update.py` | Verifies the signature and size, records the minimum server, checks the proxy's imports; see [updating](updating.md). |
+| Updates | `scripts/update.py` | Verifies the signature and size, records the bundled server's version, checks the proxy's imports; see [updating](updating.md). |
 
 Defaults that proved right and are built in: DXVK, the updater off, the
 Windows shells disabled, the tray off, and (seeded into a new `config.ini`)

@@ -12,7 +12,7 @@ The app's own updater is off; `pkgs/rex-wine-app/sources.json` pins the build:
 | --- | --- |
 | `channel` | The update channel the build came from. |
 | `build`, `version` | The build number and version (e.g. 822, `0.1.1`). |
-| `server` | The Rex release the build was made from: the oldest server it supports. |
+| `server` | The Rex release the build was made from, i.e. the version of the Windows server bundled in the app. rex-wine never runs that server, and the app also works with older Linux servers, minus newer features. |
 | `hash` | The SRI hash of the executable; `rex-wine-app` requires exactly this file. |
 | `signature` | Its Ed25519 signature from the update feed, as a record. |
 | `feedTag` | An HMAC of the feed address inside the app, keyed with a digest of the file; `fetch-app` uses it to find and save the address. |
@@ -60,7 +60,7 @@ and never the pull request's checkout, that:
 
 If any of that fails, it leaves the pull request for you. Then review the
 [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
-entries since the previous build and the minimum server before merging.
+entries since the previous build before merging.
 
 The ruleset only merges pull requests that are up to date with `main`, so CI
 has tested exactly what `main` becomes. If `main` moves on while an update

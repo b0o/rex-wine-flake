@@ -4,7 +4,6 @@
 
 [![CI](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml/badge.svg)](https://github.com/b0o/rex-wine-flake/actions/workflows/ci.yml)
 [![Rex Windows client](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2F.github%2Fbadges%2Frex-wine-app.json)](https://www.superlogical.com/rex/changelog?platform=windows)
-[![Minimum Rex server](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2Fpkgs%2Frex-wine-app%2Fsources.json&query=%24.server&label=Rex%20server)](pkgs/rex-wine-app/sources.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ---
@@ -25,8 +24,8 @@ and a launcher. The app itself is unmodified; sessions, shells and your
 ## Quick start
 
 You need x86_64 Linux with Nix flakes, Vulkan drivers, a Wayland compositor
-or an X11 session, and a running Rex server (at least the version in
-`server` in [`sources.json`](pkgs/rex-wine-app/sources.json); see
+or an X11 session, and a running Rex server, preferably a recent one: the app
+works with older servers, but some of its features need a newer one (see
 [Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation)).
 
 1. **Get access.** Rex for Windows is in a private alpha. Join the
@@ -118,8 +117,8 @@ which case you're in:
   ```
 
   A build newer than the pinned one hasn't been tested with rex-wine, and
-  there's no guarantee it works: it may need a newer Rex server, or change
-  something rex-wine relies on.
+  there's no guarantee it works: some features may need a newer Rex server,
+  or it may change something rex-wine relies on.
 
 ### After updating the flake
 
