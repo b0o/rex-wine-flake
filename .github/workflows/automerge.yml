@@ -30,15 +30,16 @@ concurrency:
 
 jobs:
   automerge:
+    # Temporarily disabled: remove "false &&" to turn automerge back on.
     # Only for update pull requests from this repository.
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      false && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_review' &&
        github.event.pull_request.head.ref == 'update/rex-wine-app' &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_branch == 'update/rex-wine-app' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
