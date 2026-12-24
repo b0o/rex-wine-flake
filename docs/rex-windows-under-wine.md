@@ -282,7 +282,16 @@ Useful facts:
   [§8](#8-keyboard-input-under-wines-wayland-driver), all fixed with patches.
 - X11 would likely avoid all of those bugs (XRandR gives correct positions and
   rotation; XKB modifiers come with key events), but this was **not tested**
-  beyond CPU usage. Fractional scaling under either driver was not evaluated.
+  beyond CPU usage. Scaling under it was not evaluated.
+- **Scaled monitors.** Wine 11.23's Wayland driver keeps windows sharp on
+  a scaled monitor but doesn't enlarge them: at 200% the app draws at half
+  size. Setting Wine's DPI (`LogPixels` in `HKCU\Control Panel\Desktop`) to
+  96 times the scale fixes that, and the app follows it, also at 150%. The
+  launcher sets it from the compositor's outputs (pixels divided by the size
+  in the layout, as `wl_output` only has whole scales). Wine gives every
+  monitor the same DPI; upstream has a
+  [draft](https://gitlab.winehq.org/wine/wine/-/merge_requests/11341) for one
+  per monitor, which would replace this.
 
 ### 7.2 Multi-monitor bugs in Wine's Wayland driver (Wine 11.23)
 
@@ -804,7 +813,7 @@ Facts that make this safe and some limits:
   there. Compare with `rex -C <client> actions` after updates.
 - The app logs `couldn't update the taskbar jump list` under Wine; harmless.
 - One unexplained `skipped 2` in the keymap install log remained.
-- Untested: fractional scaling, HiDPI per-monitor scaling, the X11 driver beyond
+- Untested: monitors with different scales, the X11 driver beyond
   CPU, AMD/Intel GPUs, compositors other than niri (bug 1 in §7.2 depends on
   how many modes a compositor advertises per output, and maximize semantics
   differ), non-US keyboard layouts with a real AltGr (the §8.2 fix is designed

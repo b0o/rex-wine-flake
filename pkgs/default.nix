@@ -26,6 +26,7 @@ lib.makeScope newScope (self: {
   rex-normaliz-proxy = self.callPackage ./rex-normaliz-proxy {};
   rex-unix-exec = self.callPackage ./rex-unix-exec {};
   rex-vulkan-check = self.callPackage ./rex-vulkan-check {};
+  rex-wayland-scale = self.callPackage ./rex-wayland-scale {};
   rex-wine-app = self.callPackage ./rex-wine-app {};
   rex-wine-fetch-app = self.callPackage ./rex-wine-fetch-app {};
   rex-wine = self.callPackage ./rex-wine {};

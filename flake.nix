@@ -79,6 +79,7 @@
             rex-normaliz-proxy
             rex-unix-exec
             rex-vulkan-check
+            rex-wayland-scale
             ;
         };
 
@@ -108,6 +109,7 @@
             rex-normaliz-proxy
             rex-unix-exec
             rex-vulkan-check
+            rex-wayland-scale
             rex-wine-fetch-app
             rex-wine-update
             rex-wine-bench
