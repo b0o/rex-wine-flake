@@ -1,6 +1,6 @@
 # Settings for the Python tools (ruff, ty). The scripts are packaged with Nix
-# (pkgs/rex-wine-fetch-app, scripts/), not as a Python project; `nix flake
-# check` runs both tools, and `nix develop` provides them.
+# (pkgs/rex-wine-fetch-app, scripts/, bench/), not as a Python project;
+# `nix flake check` runs both tools, and `nix develop` provides them.
 
 [tool.ruff]
 line-length = 100

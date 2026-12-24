@@ -12,14 +12,15 @@
 }:
 lib.makeScope newScope (self: {
   inherit flakeRef flakeRev;
-  # Runs fetch-app from this exact flake, so it adds the build it pins.
-  fetchAppCommand = "nix run ${
+  # This exact flake, as a flake reference.
+  pinnedFlake =
     if flakeRev != null
     then "${flakeRef}/${flakeRev}"
     else if flakeSource != null
     then "path:${flakeSource}"
-    else flakeRef
-  }#fetch-app";
+    else flakeRef;
+  # Runs fetch-app from this exact flake, so it adds the build it pins.
+  fetchAppCommand = "nix run ${self.pinnedFlake}#fetch-app";
   wine-wayland-patched = self.callPackage ./wine-wayland-patched {};
   rex-bridge = self.callPackage ./rex-bridge {};
   rex-normaliz-proxy = self.callPackage ./rex-normaliz-proxy {};
@@ -28,4 +29,6 @@ lib.makeScope newScope (self: {
   rex-wine-fetch-app = self.callPackage ./rex-wine-fetch-app {};
   rex-wine = self.callPackage ./rex-wine {};
   rex-wine-update = self.callPackage ../scripts {};
+  rex-wine-bench-layer = self.callPackage ../bench/layer {};
+  rex-wine-bench = self.callPackage ../bench {};
 })

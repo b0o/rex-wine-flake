@@ -69,6 +69,8 @@
             rex-wine-app
             rex-wine-fetch-app
             rex-wine-update
+            rex-wine-bench
+            rex-wine-bench-layer
             wine-wayland-patched
             rex-bridge
             rex-normaliz-proxy
@@ -85,6 +87,7 @@
           default = app scope.rex-wine;
           fetch-app = app scope.rex-wine-fetch-app;
           update = app scope.rex-wine-update;
+          bench = app scope.rex-wine-bench;
         };
 
         # Everything but the app itself. The dev partition adds the linters
@@ -98,6 +101,7 @@
             rex-unix-exec
             rex-wine-fetch-app
             rex-wine-update
+            rex-wine-bench
             ;
 
           # The launcher (and its shellcheck) with a stand-in app: the app

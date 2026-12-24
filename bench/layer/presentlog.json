@@ -1,0 +1,15 @@
+{
+  "file_format_version": "1.0.0",
+  "layer": {
+    "name": "VK_LAYER_REXBENCH_presentlog",
+    "type": "GLOBAL",
+    "library_path": "./libpresentlog.so",
+    "api_version": "1.3.0",
+    "implementation_version": "1",
+    "description": "Logs the time (and optionally a region's hash) of every present",
+    "functions": {
+      "vkGetInstanceProcAddr": "presentlog_GetInstanceProcAddr",
+      "vkGetDeviceProcAddr": "presentlog_GetDeviceProcAddr"
+    }
+  }
+}
