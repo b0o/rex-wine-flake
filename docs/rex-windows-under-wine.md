@@ -83,12 +83,14 @@ app loads, in a helper program, or in configuration.
 
 ## 3. Getting and pinning the app
 
-- **Availability.** Rex for Windows is in alpha and available to testers who
-  enroll (see the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord)).
-  Enrolled testers download the newest build from Superlogical. The download
-  is private, so this flake never contains it or its address: the user adds
-  the file to their Nix store (`rex-wine-fetch-app`), and the package only
-  pins its hash ([README](../README.md#getting-the-app)).
+- **Availability.** Rex for Windows is in beta and available to everyone in
+  the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord),
+  who log in with Discord on Rex's
+  [Installation](https://www.superlogical.com/rex/docs/installation) page to
+  download the newest build. The download is private, so this flake never
+  contains it or its address: the user adds the file to their Nix store
+  (`rex-wine-fetch-app`), and the package only pins its hash
+  ([README](../README.md#getting-the-app)).
 - **The download is the app.** It's `rexapp.exe` itself, not an installer; it
   runs directly. (It does have its own `--install` / `--uninstall` flags,
   which aren't needed.)

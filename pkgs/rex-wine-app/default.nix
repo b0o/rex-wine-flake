@@ -1,6 +1,6 @@
 # Superlogical's Rex for Windows, unmodified, and its icons.
 #
-# Rex for Windows is in alpha and only available to enrolled testers, so it
+# Rex for Windows is in beta and only available to Rex Discord members, so it
 # isn't downloaded here: the pinned build (sources.json) must already be in
 # the Nix store, where `rex-wine-fetch-app` puts it. `hash` and `version`
 # select another build added the same way.
@@ -34,8 +34,10 @@ in
       message = ''
         Rex for Windows ${lib.optionalString pinned "build ${toString sources.build} "}isn't in the Nix store yet.
 
-        Rex for Windows is in alpha and available to testers who enroll (see
-        the Rex Discord). Download it from Superlogical, then add it with:
+        Rex for Windows is in beta and available to everyone in the Rex
+        Discord. Log in with Discord on Rex's Installation page to get the
+        download link (https://www.superlogical.com/rex/docs/installation),
+        then add the app with:
 
           ${fetchAppCommand}
 
@@ -69,7 +71,7 @@ in
     };
 
     meta = {
-      description = "Superlogical's Rex for Windows client (alpha)";
+      description = "Superlogical's Rex for Windows client (beta)";
       homepage = "https://www.superlogical.com/rex";
       license = lib.licenses.unfree;
       sourceProvenance = [lib.sourceTypes.binaryNativeCode];

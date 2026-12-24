@@ -28,15 +28,15 @@ or an X11 session, and a running Rex server, preferably a recent one: the app
 works with older servers, but some of its features need a newer one (see
 [Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation)).
 
-1. **Get access.** Rex for Windows is in a private alpha. Join the
-   [Rex Discord](https://www.superlogical.com/rex/docs/community/discord) and
-   enroll as a tester (see Rex's
-   [Installation](https://www.superlogical.com/rex/docs/installation) page).
+1. **Get access.** Rex for Windows is in a private beta, open to everyone in
+   the [Rex Discord](https://www.superlogical.com/rex/docs/community/discord),
+   so join that first.
 
-2. **Add the app to your Nix store.** Copy the link to the Windows *client*
-   app (not the Windows server) from the
+2. **Add the app to your Nix store.** On Rex's
    [Installation](https://www.superlogical.com/rex/docs/installation) page,
-   then run this and paste it:
+   log in with Discord under *Windows* and copy the link of the *Download*
+   button that appears (the client app, not the Windows server). Then run this
+   and paste it:
 
    ```sh
    nix run github:b0o/rex-wine-flake#fetch-app
@@ -392,9 +392,9 @@ see [docs/updating.md](docs/updating.md) and [ROADMAP.md](ROADMAP.md).
 ## Project status
 
 This flake exists only to bridge a gap, and parts of it only to cope with the
-alpha's privacy:
+beta's privacy:
 
-- **While Rex for Windows is a private alpha,** its download link, update
+- **While Rex for Windows is in a private beta,** its download link, update
   feed and update key are private. That's why `fetch-app` exists, why the
   app is pinned by hash rather than downloaded, and why the repository and
   CI go out of their way never to reveal those addresses. Once the client is
@@ -406,7 +406,7 @@ alpha's privacy:
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). It covers the checks to run, respecting
-Superlogical's copyright, and keeping the alpha's private details out of the
+Superlogical's copyright, and keeping the beta's private details out of the
 repository.
 
 ## License
