@@ -56,5 +56,5 @@ Things we know we want to improve. None of them block using rex-wine today.
 - **More environments.** Only niri, NVIDIA and a US layout were tested. Wanted:
   GNOME, KDE, Sway and Hyprland; AMD and Intel GPUs; fractional and per-monitor
   scaling; the X11 driver; layouts with a real AltGr.
-- **An automated smoke test** in a headless compositor (e.g. a nested niri or
-  Weston) with a throwaway Rex server.
+- **More GUI tests** ([tests/gui/](tests/gui/README.md)): several monitors,
+  `ssh://` hosts, links and files, and compositors other than sway.

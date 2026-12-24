@@ -1,0 +1,176 @@
+"""GUI tests. Each docstring's first line is the test's title in CI's comment."""
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+import pytest
+from harness import HEIGHT, WIDTH, App, Session, wait_for
+from PIL import Image
+
+# A color nothing else on the screen has.
+MAGENTA = (201, 17, 143)
+
+
+def count(image: Image.Image, color: tuple[int, int, int], tolerance: int = 2) -> int:
+    """How many pixels have this color."""
+    colors = image.getcolors(image.width * image.height) or []
+    return sum(
+        n for n, pixel in colors
+        if isinstance(pixel, tuple)
+        and all(abs(a - b) <= tolerance for a, b in zip(pixel, color, strict=True))
+    )  # fmt: skip
+
+
+def test_starts(app: App) -> None:
+    """Starts and connects as the pinned build"""
+    info = app.client()
+    assert info
+    assert info["version"] == os.environ["REX_GUI_VERSION"]
+
+
+def test_settings_known(app: App) -> None:
+    """Knows every setting rex-wine passes"""
+    forced = json.loads(Path(os.environ["REX_GUI_FORCED"]).read_text())
+    unknown = set(re.findall(r'unknown setting "([\w.]+)"', app.log_text()))
+    # Kept for older builds only.
+    assert unknown <= set(forced["updaterOlderBuilds"])
+
+
+def test_draws_colors(session: Session, tmp_path: Path) -> None:
+    """Draws a terminal's colors exactly"""
+    r, g, b = MAGENTA
+    session.submit(
+        session.first,
+        f"clear; for i in {{1..10}}; do printf '\\e[48;2;{r};{g};{b}m%40s\\e[0m\\n'; done",
+    )
+    # 400 cells; even a tiny font has 50 pixels in each.
+    wait_for(
+        "the colored block on the screen",
+        lambda: count(session.desktop.screenshot(tmp_path / "s.png"), MAGENTA) > 400 * 50,
+    )
+
+
+def test_draws_text(session: Session, tmp_path: Path) -> None:
+    """Draws text (it has fonts)"""
+    r, g, b = MAGENTA
+    session.submit(
+        session.first,
+        f"clear; for i in {{1..10}}; do printf '\\e[38;2;{r};{g};{b}m%s\\e[0m\\n' "
+        "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM; done",
+    )
+    # Antialiasing blends most of a letter's edges, so only count its core.
+    wait_for(
+        "colored letters on the screen",
+        lambda: count(session.desktop.screenshot(tmp_path / "s.png"), MAGENTA, 8) > 400 * 5,
+    )
+
+
+def test_new_tab_and_split(session: Session) -> None:
+    """Opens a tab and splits it"""
+    second = session.new_tab()
+    third = session.split_right()
+    session.expect_layout([session.first], [second, third])
+
+
+@pytest.mark.parametrize("keys", ["ctrl+v", "ctrl+shift+v"])
+def test_paste(session: Session, keys: str) -> None:
+    """Pastes with the keyboard"""
+    session.submit(session.first, "clear; cat -v")
+    time.sleep(0.5)
+    session.desktop.copy(f"pasted with {keys}")
+    session.app.input.press(keys)
+    session.expect_text(session.first, f"pasted with {keys}")
+
+
+def test_control_keys(session: Session) -> None:
+    """Sends Ctrl+letter to the program"""
+    session.submit(session.first, "clear; cat -v")
+    time.sleep(0.5)
+    session.app.input.press("ctrl+a")
+    session.app.input.press("ctrl+k")
+    session.expect_text(session.first, "^A^K")
+
+
+def test_click_tab(session: Session) -> None:
+    """Switches tabs with the mouse"""
+    session.new_tab()
+    session.expect_layout(*[[b] for b in session.blocks()])
+    session.app.input.click(*session.app.tabs()[0].center)
+    header = f"Pane__icon_{session.first}"
+    wait_for("the first tab", lambda: any(e.name == header for e in session.app.elements()))
+
+
+def test_drag_pane_to_tab(session: Session) -> None:
+    """Drags a pane into another tab"""
+    app = session.app
+    second = session.new_tab()
+    third = session.split_right()
+    session.expect_layout([session.first], [second, third])
+    # Holding it over the tab switches to that tab.
+    app.input.move(*app.pane_header(third).center)
+    start = app.pane_header(third).center
+    app.input.button(True)
+    try:
+        app.input.glide(start[0] + 15, start[1] + 15, 5)
+        app.input.glide(*app.tabs()[0].center)
+        header = f"Pane__icon_{session.first}"
+        wait_for("the tab to open", lambda: any(e.name == header for e in app.elements()))
+        app.input.glide(WIDTH * 0.8, HEIGHT / 2)
+        time.sleep(0.5)
+    finally:
+        app.input.button(False)
+    session.expect_layout([session.first, third], [second])
+
+
+def test_drag_pane_between_tabs(session: Session) -> None:
+    """Drags a pane between tabs, into its own tab"""
+    app = session.app
+    second = session.new_tab()
+    third = session.split_right()
+    session.expect_layout([session.first], [second, third])
+    left, right = app.tabs()
+    app.drag(app.pane_header(third).center, ((left.right + right.x) / 2, left.center[1]))
+    session.expect_layout([session.first], [third], [second])
+
+
+def test_reorder_tabs(session: Session) -> None:
+    """Drags a tab past another"""
+    app = session.app
+    second = session.new_tab()
+    session.expect_layout([session.first], [second])
+    left, right = app.tabs()
+    app.drag(left.center, (right.center[0] + 20, right.center[1]))
+    session.expect_layout([second], [session.first])
+
+
+def test_resize(session: Session) -> None:
+    """Follows the window's size"""
+    app = session.app
+
+    def width() -> int:
+        return app.elements()[0].width
+
+    try:
+        session.desktop.sway("output HEADLESS-1 resolution 1100x700")
+        wait_for("the app to shrink", lambda: width() == 1100)
+    finally:
+        session.desktop.sway(f"output HEADLESS-1 resolution {WIDTH}x{HEIGHT}")
+    wait_for("the app to grow back", lambda: width() == WIDTH)
+
+
+def test_flood(session: Session) -> None:
+    """Survives 200,000 lines of output"""
+    session.submit(session.first, "clear; seq 200000; echo flood do''ne")
+    session.expect_text(session.first, "flood done", 60)
+    session.app.elements()
+
+
+def test_close_and_restart(app: App) -> None:
+    """Closes cleanly, and starts again"""
+    assert app.close() == 0
+    wait_for("Wine to exit", lambda: not app.desktop.processes(*App.WINE), 30)
+    app.start()
+    assert app.client()

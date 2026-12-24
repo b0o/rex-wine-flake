@@ -52,11 +52,12 @@
         ...
       }: {
         _module.args = {
-          # Rex for Windows is unfree; allow it, and only it, here.
+          # Rex for Windows, and the Linux server its GUI tests use, are
+          # unfree; allow them, and only them, here.
           pkgs = import nixpkgs {
             inherit system;
             config.allowUnfreePredicate = p:
-              lib.elem (lib.getName p) ["rexapp.exe" "rex-wine-app" "rex-wine"];
+              lib.elem (lib.getName p) ["rexapp.exe" "rex-wine-app" "rex-wine" "rex-server"];
           };
           scope = pkgs.callPackage ./pkgs scopeArgs;
         };
@@ -71,6 +72,7 @@
             rex-wine-update
             rex-wine-bench
             rex-wine-bench-layer
+            rex-wine-gui-test
             wine-wayland-patched
             rex-bridge
             rex-normaliz-proxy
@@ -88,6 +90,7 @@
           fetch-app = app scope.rex-wine-fetch-app;
           update = app scope.rex-wine-update;
           bench = app scope.rex-wine-bench;
+          gui-test = app scope.rex-wine-gui-test;
         };
 
         # Everything but the app itself. The dev partition adds the linters
