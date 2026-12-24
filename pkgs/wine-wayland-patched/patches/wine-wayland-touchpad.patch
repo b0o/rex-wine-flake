@@ -1,0 +1,175 @@
+winewayland: Scroll with touchpads.
+
+Wayland reports a touchpad's scrolling as smooth axis events, which the driver
+ignored; it only knew a wheel's steps. Collect them for each pointer frame and
+send them as whole wheel steps.
+
+Based on "winewayland: Implement touchpad scrolling." by Etaash Mathamsetty,
+from Proton-GE (patches/wine-hotfixes/wine-wayland), adapted to Wine 11.23.
+
+--- a/dlls/winewayland.drv/waylanddrv.h
++++ b/dlls/winewayland.drv/waylanddrv.h
+@@ -105,6 +105,15 @@
+     int hotspot_x, hotspot_y;
+ };
+ 
++/* One axis of smooth scrolling, such as a touchpad's. */
++struct wayland_pointer_scroll
++{
++    double value; /* in this frame, in surface-local units */
++    BOOL wheel; /* a wheel scrolled in this frame */
++    BOOL stop; /* the scrolling stops with this frame */
++    double remainder; /* not sent yet, in WHEEL_DELTA units */
++};
++
+ struct wayland_pointer
+ {
+     struct wl_pointer *wl_pointer;
+@@ -121,6 +130,7 @@
+     struct wayland_cursor cursor;
+     double accum_x;
+     double accum_y;
++    struct wayland_pointer_scroll scroll[2]; /* by enum wl_pointer_axis */
+     pthread_mutex_t mutex;
+ };
+ 
+--- a/dlls/winewayland.drv/wayland_pointer.c
++++ b/dlls/winewayland.drv/wayland_pointer.c
+@@ -223,6 +223,7 @@
+     pthread_mutex_lock(&pointer->mutex);
+     pointer->focused_hwnd = NULL;
+     pointer->enter_serial = 0;
++    memset(pointer->scroll, 0, sizeof(pointer->scroll));
+     pthread_mutex_unlock(&pointer->mutex);
+ }
+ 
+@@ -270,14 +271,81 @@
+     NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, 0);
+ }
+ 
++static void pointer_send_scroll(uint32_t axis, int32_t value120)
++{
++    INPUT input = {0};
++    HWND hwnd;
++
++    if (!(hwnd = wayland_pointer_get_focused_hwnd())) return;
++
++    input.type = INPUT_MOUSE;
++
++    switch (axis)
++    {
++    case WL_POINTER_AXIS_VERTICAL_SCROLL:
++        input.mi.dwFlags = MOUSEEVENTF_WHEEL;
++        input.mi.mouseData = -value120;
++        break;
++    case WL_POINTER_AXIS_HORIZONTAL_SCROLL:
++        input.mi.dwFlags = MOUSEEVENTF_HWHEEL;
++        input.mi.mouseData = value120;
++        break;
++    default: break;
++    }
++
++    TRACE("hwnd=%p axis=%u value120=%d\n", hwnd, axis, value120);
++
++    NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, 0);
++}
++
+ static void pointer_handle_axis(void *data, struct wl_pointer *wl_pointer,
+                                 uint32_t time, uint32_t axis, wl_fixed_t value)
+ {
++    struct wayland_pointer *pointer = &process_wayland.pointer;
++
++    if (axis >= ARRAY_SIZE(pointer->scroll)) return;
++
++    pthread_mutex_lock(&pointer->mutex);
++    pointer->scroll[axis].value += wl_fixed_to_double(value);
++    pthread_mutex_unlock(&pointer->mutex);
++}
++
++/* Send the frame's smooth scrolling. A wheel's steps were sent already, and
++ * come with the same distance as smooth scrolling, which is ignored. */
++static void pointer_flush_scroll(void)
++{
++    struct wayland_pointer *pointer = &process_wayland.pointer;
++    uint32_t axis;
++
++    for (axis = 0; axis < ARRAY_SIZE(pointer->scroll); axis++)
++    {
++        struct wayland_pointer_scroll *scroll = &pointer->scroll[axis];
++        int32_t value120 = 0;
++
++        pthread_mutex_lock(&pointer->mutex);
++        if (scroll->wheel) scroll->remainder = 0.0;
++        else
++        {
++            /* Compositors make a wheel's step 15 units, as Xwayland expects. */
++            scroll->remainder += scroll->value * WHEEL_DELTA / 15.0;
++            /* Whole steps only: many apps round down what each event
++             * scrolls, so they'd ignore a slow swipe's parts of a step. */
++            value120 = trunc(scroll->remainder / WHEEL_DELTA) * WHEEL_DELTA;
++            scroll->remainder -= value120;
++        }
++        if (scroll->stop) scroll->remainder = 0.0;
++        scroll->value = 0.0;
++        scroll->wheel = scroll->stop = FALSE;
++        pthread_mutex_unlock(&pointer->mutex);
++
++        if (value120) pointer_send_scroll(axis, value120);
++    }
+ }
+ 
+ static void pointer_handle_frame(void *data, struct wl_pointer *wl_pointer)
+ {
+     static const INPUT input = { .type = INPUT_MOUSE, .mi.dwFlags = MOUSEEVENTF_MOVE_NOCOALESCE };
++    pointer_flush_scroll();
+     NtUserSendHardwareInput(NULL, SEND_HWMSG_RAWINPUT, &input, 0); /* flush win32u accumulated motion */
+ }
+ 
+@@ -289,34 +357,27 @@
+ static void pointer_handle_axis_stop(void *data, struct wl_pointer *wl_pointer,
+                                      uint32_t time, uint32_t axis)
+ {
++    struct wayland_pointer *pointer = &process_wayland.pointer;
++
++    if (axis >= ARRAY_SIZE(pointer->scroll)) return;
++
++    pthread_mutex_lock(&pointer->mutex);
++    pointer->scroll[axis].stop = TRUE;
++    pthread_mutex_unlock(&pointer->mutex);
+ }
+ 
+ static void pointer_handle_axis_value120(void *data, struct wl_pointer *wl_pointer,
+                                          uint32_t axis, int32_t value120)
+ {
+-    INPUT input = {0};
+-    HWND hwnd;
+-
+-    if (!(hwnd = wayland_pointer_get_focused_hwnd())) return;
+-
+-    input.type = INPUT_MOUSE;
++    struct wayland_pointer *pointer = &process_wayland.pointer;
+ 
+-    switch (axis)
+-    {
+-    case WL_POINTER_AXIS_VERTICAL_SCROLL:
+-        input.mi.dwFlags = MOUSEEVENTF_WHEEL;
+-        input.mi.mouseData = -value120;
+-        break;
+-    case WL_POINTER_AXIS_HORIZONTAL_SCROLL:
+-        input.mi.dwFlags = MOUSEEVENTF_HWHEEL;
+-        input.mi.mouseData = value120;
+-        break;
+-    default: break;
+-    }
++    if (axis >= ARRAY_SIZE(pointer->scroll)) return;
+ 
+-    TRACE("hwnd=%p axis=%u value120=%d\n", hwnd, axis, value120);
++    pthread_mutex_lock(&pointer->mutex);
++    pointer->scroll[axis].wheel = TRUE;
++    pthread_mutex_unlock(&pointer->mutex);
+ 
+-    NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, 0);
++    pointer_send_scroll(axis, value120);
+ }
+ 
+ static void pointer_handle_axis_discrete(void *data, struct wl_pointer *wl_pointer,

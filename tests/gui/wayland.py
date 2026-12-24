@@ -16,6 +16,8 @@ from pathlib import Path
 POINTER_MANAGER = "zwlr_virtual_pointer_manager_v1"
 KEYBOARD_MANAGER = "zwp_virtual_keyboard_manager_v1"
 BUTTON_LEFT = 0x110
+VERTICAL, HORIZONTAL = 0, 1
+WHEEL, FINGER = 0, 1
 # evdev codes, and the modifiers' bits in the xkb state.
 KEYS = {
     "a": 30, "c": 46, "k": 37, "t": 20, "v": 47,
@@ -138,6 +140,32 @@ class Input:
         time.sleep(0.2)
         self.button(True)
         self.button(False)
+
+    def wheel(self, steps: int) -> None:
+        """Turn the wheel; down is positive."""
+        for _ in range(abs(steps)):
+            step = 1 if steps > 0 else -1
+            self._request(self.pointer, 5, struct.pack("<I", WHEEL))
+            # A step is 15 units, in 24.8 fixed point.
+            body = struct.pack("<IIii", now(), VERTICAL, step * 15 * 256, step)
+            self._request(self.pointer, 7, body)
+            self._request(self.pointer, 4)
+            self._sync()
+            time.sleep(0.03)
+
+    def swipe(self, distance: float, events: int, axis: int = VERTICAL) -> None:
+        """Scroll with two fingers on a touchpad; down and right are positive."""
+        for _ in range(events):
+            self._request(self.pointer, 5, struct.pack("<I", FINGER))
+            value = round(distance / events * 256)
+            self._request(self.pointer, 3, struct.pack("<IIi", now(), axis, value))
+            self._request(self.pointer, 4)
+            self._sync()
+            time.sleep(0.016)
+        self._request(self.pointer, 5, struct.pack("<I", FINGER))
+        self._request(self.pointer, 6, struct.pack("<II", now(), axis))
+        self._request(self.pointer, 4)
+        self._sync()
 
     # Keyboard
 

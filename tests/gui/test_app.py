@@ -96,6 +96,32 @@ def test_control_keys(session: Session) -> None:
     session.expect_text(session.first, "^A^K")
 
 
+def test_touchpad(session: Session, tmp_path: Path) -> None:
+    """Scrolls with a touchpad like with a wheel"""
+    app = session.app
+
+    def shown() -> Image.Image:
+        # The start of the lines, without the scroll bar and popups, which fade.
+        return session.desktop.screenshot(tmp_path / "s.png").crop((0, 100, WIDTH // 3, HEIGHT))
+
+    session.submit(session.first, "clear; printf '\\e[?25l'; seq 500; echo do''ne")
+    session.expect_text(session.first, "done")
+    app.input.move(WIDTH / 2, HEIGHT / 2)
+    time.sleep(1)
+    bottom = shown()
+    app.input.wheel(-2)
+    time.sleep(1.5)
+    scrolled = shown()
+    assert scrolled != bottom
+    app.input.wheel(2)
+    wait_for("the wheel to scroll back", lambda: shown() == bottom)
+    # As far as two steps, slowly: each event is a small part of one.
+    app.input.swipe(-30, 30)
+    wait_for("the touchpad to scroll as far", lambda: shown() == scrolled)
+    app.input.swipe(30, 30)
+    wait_for("the touchpad to scroll back", lambda: shown() == bottom)
+
+
 def test_click_tab(session: Session) -> None:
     """Switches tabs with the mouse"""
     session.new_tab()

@@ -379,7 +379,7 @@ services.udev.extraRules = ''KERNEL=="ntsync", MODE="0644"'';
 
 | Part | Role |
 | --- | --- |
-| Patched Wine | Wine Staging from nixpkgs with fixes to the Wayland driver: monitor positions, rotated monitors, maximized windows and modifier keys. Only the two affected libraries are rebuilt. |
+| Patched Wine | Wine Staging from nixpkgs with fixes to the Wayland driver: monitor positions, rotated monitors, maximized windows, modifier keys and touchpad scrolling. Only the two affected libraries are rebuilt. |
 | DXVK | Direct3D 11 on Vulkan. |
 | `rex-bridge.exe` | Serves the named pipe the app uses to find its server, and relays it to the Linux server's socket. |
 | `normaliz.dll` | A proxy DLL that hides the maximized state from the app. |
@@ -395,7 +395,7 @@ part in detail, along with measurements and testing notes.
 | System | Desktop | GPU | Notes |
 | --- | --- | --- | --- |
 | NixOS | niri | NVIDIA | The maintainer's setup |
-| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed [GPU drivers](#other-distros) and, before [`scale`](#display-scaling), a Wine setting |
+| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | With [`#with-mesa`](#other-distros) |
 
 Does it work on yours? [Open an issue](https://github.com/b0o/rex-wine-flake/issues/new)
 with your system, desktop and GPU, and anything you had to change.
