@@ -47,6 +47,10 @@
           {
             "context": "app",
             "integration_id": 15368
+          },
+          {
+            "context": "gui",
+            "integration_id": 15368
           }
         ]
       }

@@ -31,4 +31,6 @@ lib.makeScope newScope (self: {
   rex-wine-update = self.callPackage ../scripts {};
   rex-wine-bench-layer = self.callPackage ../bench/layer {};
   rex-wine-bench = self.callPackage ../bench {};
+  rex-server = self.callPackage ./rex-server {};
+  rex-wine-gui-test = self.callPackage ../tests/gui {};
 })

@@ -10,7 +10,8 @@ most:
   Windows is a private alpha; see [ROADMAP.md](ROADMAP.md#lifespan).
 - Never redistribute Superlogical's software or other intellectual property:
   don't add `rexapp.exe`, anything built from it, or Superlogical's files,
-  text or images to a commit, cache or artifact. This always applies.
+  text or images to a commit, cache or artifact. This always applies; the only
+  exception is the GUI tests' screenshots, in CI.
 - Run `nix fmt .` and `nix flake check` after changes.
 - Don't rebuild all of Wine; only `win32u.so` and `winewayland.so` are
   patched.

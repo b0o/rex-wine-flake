@@ -16,7 +16,7 @@ from the GitHub API and nothing from the pull request's checkout:
   and a release date that aren't older than on the default branch, and the
   badge says
   exactly what update.py writes for it;
-- the ci workflow's check and app jobs passed on its head commit;
+- the ci workflow's check, app and gui jobs passed on its head commit;
 - Copilot approved its head commit, and no review requests changes.
 
 It merges with the head commit's SHA, so a push after the checks can't be
@@ -57,7 +57,7 @@ ENTRY_KEYS = {
     "released",
 }
 KEYS = {"channel", "history"} | ENTRY_KEYS
-REQUIRED_CHECKS = {"check", "app"}
+REQUIRED_CHECKS = {"check", "app", "gui"}
 GITHUB_ACTIONS_APP = 15368
 COPILOT = {"copilot-pull-request-reviewer[bot]", "Copilot"}
 

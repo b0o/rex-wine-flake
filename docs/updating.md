@@ -55,7 +55,7 @@ Copilot's approval
 counts toward the ruleset's one required approval only on pull requests that
 change nothing but `sources.json` and the badge (the file paths under
 Copilot → Code review in the repository's settings). Once Copilot has
-approved the head commit and the `check` and `app` jobs have passed, the
+approved the head commit and the `check`, `app` and `gui` jobs have passed, the
 `automerge` workflow squash-merges it. It runs every 15 minutes, after each
 `ci` run and after reviews by people (Copilot's reviews don't start
 workflows), and it merges with its own token, so the ruleset still applies.
@@ -162,6 +162,8 @@ description.
 
 ### Verify
 
+- `nix run .#gui-test` (after `--fetch`) runs the app in a headless compositor
+  and tests its GUI, as CI does ([tests/gui/](../tests/gui/README.md)).
 - `nix build .#rex-wine` (after `--fetch`).
 - Start it against a Rex server at least as new as `server`: a window opens,
   `rex client ls` shows it, a new tab runs the default shell, and text in the

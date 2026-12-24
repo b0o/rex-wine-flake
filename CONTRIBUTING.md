@@ -53,6 +53,9 @@ useful too. [bench/](bench/README.md) measures your setup.
   `winewayland.so`, and only those two are rebuilt
   ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
 
+- Test changes to the launcher, Wine or the bridge with `nix run .#gui-test`,
+  and add a test for a bug you fix ([tests/gui/](tests/gui/README.md)).
+
 - Back performance claims and settings advice with measurements: run
   [bench/](bench/README.md) before and after, and add the results to
   `bench/results/`.
@@ -71,6 +74,10 @@ always applies, during the private alpha and after it:
   app's icon, its `default_config.ini` or its documentation). Only the patched
   Wine goes to the binary cache. Refer to Superlogical's material by hash, or
   link to it where Superlogical publishes it publicly.
+
+  The one exception is the GUI tests' screenshots of the running app: CI may
+  keep them as short-lived artifacts and show them in the pull request they
+  test. Don't commit them to a branch.
 
 ## Keeping the alpha's private details out
 

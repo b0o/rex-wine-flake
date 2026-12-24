@@ -14,7 +14,7 @@
     ...
   }: let
     # The Python scripts' libraries, for ty and the dev shell.
-    python = pkgs.python3.withPackages (ps: [ps.cryptography ps.pefile ps.signify]);
+    python = pkgs.python3.withPackages (ps: [ps.cryptography ps.pefile ps.pillow ps.pytest ps.signify]);
 
     # Installed as a pre-commit hook by `nix develop`, and run on every file by
     # `nix flake check`. Run them all by hand with `pre-commit run -a`; `nix fmt`
