@@ -7,11 +7,13 @@ import time
 from pathlib import Path
 
 import pytest
-from harness import HEIGHT, WIDTH, App, Session, wait_for
+from harness import HEIGHT, WIDTH, App, Desktop, Session, wait_for
 from PIL import Image
 
 # A color nothing else on the screen has.
 MAGENTA = (201, 17, 143)
+# As on a system without drivers for programs from Nix, whatever this one has.
+NO_DRIVERS = ["VK_DRIVER_FILES=/nonexistent"]
 
 
 def count(image: Image.Image, color: tuple[int, int, int], tolerance: int = 2) -> int:
@@ -173,4 +175,21 @@ def test_close_and_restart(app: App) -> None:
     assert app.close() == 0
     wait_for("Wine to exit", lambda: not app.desktop.processes(*App.WINE), 30)
     app.start()
+    assert app.client()
+
+
+def test_no_gpu_driver(desktop: Desktop) -> None:
+    """Says what to do without a GPU driver"""
+    result = desktop.run(
+        "env", *NO_DRIVERS, "REX_WINE_DRIVER=wayland", os.environ["REX_GUI_LAUNCHER"], check=False
+    )
+    assert result.returncode == 1
+    assert "#with-mesa" in result.stderr
+
+
+def test_bundled_drivers(app: App) -> None:
+    """Starts with its own GPU drivers when there are none"""
+    assert app.close() == 0
+    wait_for("Wine to exit", lambda: not app.desktop.processes(*App.WINE), 30)
+    app.start("REX_GUI_LAUNCHER_MESA", **dict(v.split("=") for v in NO_DRIVERS))
     assert app.client()

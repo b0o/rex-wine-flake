@@ -30,6 +30,10 @@
   rex-bridge,
   rex-normaliz-proxy,
   rex-unix-exec,
+  rex-vulkan-check,
+  mesa,
+  # This flake, for the commands printed when there are no GPU drivers.
+  pinnedFlake ? "github:b0o/rex-wine-flake",
   # Forced settings, as { "section.key" = value; }; a list becomes [a, b].
   settings ? {},
   # More arguments for the app, before the command line's.
@@ -68,6 +72,10 @@
   # "dxvk" (Direct3D 11 on Vulkan) or "wined3d" (Wine's, on OpenGL).
   # REX_WINE_RENDERER overrides it for one start.
   renderer ? "dxvk",
+  # Bring Mesa's Vulkan drivers (AMD, Intel, nouveau, software) for when the
+  # system has none that programs from Nix can use, as on distros other than
+  # NixOS. Off, as they're large and the system normally provides drivers.
+  bundledMesa ? false,
   # Use the normaliz.dll proxy that hides the maximized state from the app.
   # REX_WINE_HIDE_MAXIMIZED=1 or 0 overrides it for one start.
   hideMaximized ? true,
@@ -141,6 +149,10 @@ let
 
   # Wine finds Linux fonts through fontconfig: add these to the user's own.
   fontDirs = [cascadia-code inter];
+
+  mesaDrivers =
+    lib.concatMapStringsSep ":" (name: "${mesa}/share/vulkan/icd.d/${name}_icd.x86_64.json")
+    ["radeon" "intel" "intel_hasvk" "nouveau" "virtio" "lvp"];
 
   # `wine reg add` arguments.
   registry =
@@ -276,6 +288,52 @@ let
         EOF
         export FONTCONFIG_FILE=$data/fonts.conf
       ''}
+      # Direct3D 11 on Vulkan, or Wine's own on OpenGL.
+      renderer=''${REX_WINE_RENDERER:-${renderer}}
+      case $renderer in
+      dxvk | wined3d) ;;
+      *)
+        echo "rex-wine: REX_WINE_RENDERER must be dxvk or wined3d" >&2
+        exit 1
+        ;;
+      esac
+      # Without a Vulkan driver, DXVK (and so the app) can't draw anything, so
+      # say what to do instead. Drivers set up in any way count: this looks
+      # for them like Wine does.
+      if [ "$renderer" = dxvk ]; then
+        gpu=0
+        ${lib.getExe rex-vulkan-check} >/dev/null 2>&1 || gpu=$?
+        ${lib.optionalString bundledMesa ''
+        if [ "$gpu" != 0 ]; then
+          export VK_DRIVER_FILES=${mesaDrivers}
+          gpu=0
+          ${lib.getExe rex-vulkan-check} >/dev/null 2>&1 || gpu=$?
+        fi
+      ''}
+        case $gpu in
+        0) ;;
+        2) echo "rex-wine: Vulkan found no GPU, only software rendering, so Rex will be slow" >&2 ;;
+        *)
+          cat >&2 <<'EOF'
+      rex-wine: Vulkan found no GPU driver.
+
+      On distros other than NixOS, programs from Nix can't find the system's
+      drivers by themselves. Either:
+
+        - with Home Manager, set targets.genericLinux.enable = true, switch, and
+          run the sudo command it prints (this also covers NVIDIA's driver); or
+
+        - for AMD and Intel GPUs, run rex-wine with its own drivers:
+
+            nix run ${pinnedFlake}#with-mesa
+
+      See https://github.com/b0o/rex-wine-flake#other-distros
+      EOF
+          exit 1
+          ;;
+        esac
+      fi
+
       # Create the prefix, or update it when Wine changes. A wineserver from
       # an older Wine can't be stopped by this one, so stop its bridge.
       if [ "$(cat "$data/wine" 2>/dev/null)" != ${wine} ] || [ ! -f "$WINEPREFIX/system.reg" ]; then
@@ -349,15 +407,7 @@ let
       fi
       printf '%s\n' "''${links[@]}" >"$data/links"
 
-      # Direct3D 11 on Vulkan, or Wine's own on OpenGL.
-      renderer=''${REX_WINE_RENDERER:-${renderer}}
-      case $renderer in
-      dxvk | wined3d) ;;
-      *)
-        echo "rex-wine: REX_WINE_RENDERER must be dxvk or wined3d" >&2
-        exit 1
-        ;;
-      esac
+      # The renderer's DLLs: DXVK's, or Wine's own.
       if [ "$renderer" = dxvk ]; then
         for dll in d3d11 dxgi; do
           ln -sfn ${lib.getBin dxvk}/x64/$dll.dll "$WINEPREFIX/drive_c/windows/system32/$dll.dll"

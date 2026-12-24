@@ -212,17 +212,18 @@ class App:
 
     # Starting and stopping
 
-    def start(self) -> None:
+    def start(self, launcher: str = "REX_GUI_LAUNCHER", **env: str) -> None:
         self.log.write_bytes(b"")
         self.process = self.desktop.spawn(
             [
-                os.environ["REX_GUI_LAUNCHER"],
+                os.environ[launcher],
                 f"--config:client.label={LABEL}",
                 "--config:client.remote_control=true",
             ],
             self.log.name,
             REX_WINE_SOCKET=str(self.desktop.socket),
             REX_WINE_DRIVER="wayland",
+            **env,
         )
         wait_for("the app to connect to the server", self._started, 180)
         wait_for("the app's first frame", lambda: "First frame took" in self.log_text(), 60)

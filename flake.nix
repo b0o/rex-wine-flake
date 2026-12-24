@@ -67,6 +67,7 @@
           inherit
             (scope)
             rex-wine
+            rex-wine-with-mesa
             rex-wine-app
             rex-wine-fetch-app
             rex-wine-update
@@ -77,6 +78,7 @@
             rex-bridge
             rex-normaliz-proxy
             rex-unix-exec
+            rex-vulkan-check
             ;
         };
 
@@ -87,6 +89,9 @@
           };
         in {
           default = app scope.rex-wine;
+          with-mesa =
+            app scope.rex-wine-with-mesa
+            // {meta.description = "Rex for Windows, with Mesa's GPU drivers for distros other than NixOS";};
           fetch-app = app scope.rex-wine-fetch-app;
           update = app scope.rex-wine-update;
           bench = app scope.rex-wine-bench;
@@ -102,6 +107,7 @@
             rex-bridge
             rex-normaliz-proxy
             rex-unix-exec
+            rex-vulkan-check
             rex-wine-fetch-app
             rex-wine-update
             rex-wine-bench
