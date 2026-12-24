@@ -17,6 +17,7 @@
   symlinkJoin,
   coreutils,
   procps,
+  util-linux,
   dxvk,
   fontconfig,
   cascadia-code,
@@ -158,7 +159,7 @@ let
 
   launcher = writeShellApplication {
     name = "rex-wine";
-    runtimeInputs = [wine coreutils procps];
+    runtimeInputs = [wine coreutils procps util-linux];
     text = ''
       data=${
         if dataDir != null
@@ -374,7 +375,12 @@ let
       fi
 
       # One bridge serves every Rex in the prefix; a second one just reports
-      # ready and exits. It stops when the last Rex does (below).
+      # ready and exits. It stops when the last Rex does (below). A launcher
+      # holds this lock from starting the bridge until its Rex runs, and a
+      # launcher whose Rex has closed takes it before deciding the bridge is
+      # unused; otherwise it could stop the bridge of a Rex that's starting.
+      exec {lock}>"$data/launch.lock"
+      flock "$lock"
       ready=$data/bridge.ready
       rm -f "$ready"
       setsid wine ${rex-bridge}/bin/rex-bridge.exe --socket "$socket" --ready "Z:''${ready//\//\\}" \
@@ -389,12 +395,22 @@ let
       fi
       rm -f "$ready"
 
+      # Release the lock once a Rex runs (or after 10 s), from the background,
+      # so the app itself runs in the foreground (e.g. for Ctrl-C).
+      (
+        for _ in $(seq 200); do
+          [ -n "$(prefix_pids 'rexapp\.exe')" ] && break
+          sleep 0.05
+        done
+        flock -u "$lock"
+      ) &
       status=0
       wine ${app}/libexec/rex-wine/rexapp.exe ${lib.escapeShellArgs (configFlags ++ extraArgs)} "$@" || status=$?
 
       # When the last Rex closes, stop the bridge. Wine's own services then
       # exit by themselves, so the next start is a fresh Wine that sees the
       # current monitors.
+      flock "$lock"
       if [ -z "$(prefix_pids 'rexapp\.exe')" ]; then
         prefix_pids 'rex-bridge\.exe' | xargs -r kill || true
       fi
