@@ -5,7 +5,7 @@ Things we know we want to improve. None of them block using rex-wine today.
 ## Lifespan
 
 - **When Rex for Windows becomes publicly available,** drop what only exists
-  because of the private alpha:
+  because of the private beta:
   - fetch the app with a normal fixed-output download instead of
     `requireFile` and `fetch-app`;
   - remove the saved feed address, `feedTag`, the address masking and the

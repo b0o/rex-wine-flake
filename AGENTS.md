@@ -7,7 +7,7 @@ most:
   their host names, the feed's file name or the update key anywhere in the
   repository, in commit messages, or in pull requests and comments. If you
   find one, report it instead of quoting it. This applies while Rex for
-  Windows is a private alpha; see [ROADMAP.md](ROADMAP.md#lifespan).
+  Windows is in a private beta; see [ROADMAP.md](ROADMAP.md#lifespan).
 - Never redistribute Superlogical's software or other intellectual property:
   don't add `rexapp.exe`, anything built from it, or Superlogical's files,
   text or images to a commit, cache or artifact. This always applies; the only

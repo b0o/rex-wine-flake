@@ -2,7 +2,7 @@
 
     rex-wine-fetch-app [--no-verify] [--pinned | --as-is] [LINK | FILE]
 
-Takes the download link Superlogical gives enrolled testers, or a file
+Takes the download link Superlogical gives Rex Discord members, or a file
 downloaded from it. The link is used once and neither printed nor saved.
 
 The app names its update feed. When the pinned build is added and no feed is

@@ -108,8 +108,8 @@
             ;
 
           # The launcher (and its shellcheck) with a stand-in app: the app
-          # isn't downloadable without enrolling, so CI only builds the real
-          # one when it has the feed.
+          # isn't publicly downloadable, so CI only builds the real one when
+          # it has the feed.
           rex-wine-launcher = scope.rex-wine.override {
             rex-wine-app = pkgs.runCommand "rex-wine-app-fake" {version = "fake";} ''
               install -D /dev/null $out/libexec/rex-wine/rexapp.exe

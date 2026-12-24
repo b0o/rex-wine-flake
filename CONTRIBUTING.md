@@ -66,7 +66,7 @@ useful too. [bench/](bench/README.md) measures your setup.
 ## Respecting Superlogical's copyright
 
 Rex and Rex for Windows are Superlogical's proprietary software. This rule
-always applies, during the private alpha and after it:
+always applies, during the private beta and after it:
 
 - **Never redistribute the app or any other Superlogical intellectual
   property.** No commit, cache, artifact or release may contain `rexapp.exe`,
@@ -79,11 +79,12 @@ always applies, during the private alpha and after it:
   keep them as short-lived artifacts and show them in the pull request they
   test. Don't commit them to a branch.
 
-## Keeping the alpha's private details out
+## Keeping the beta's private details out
 
-While Rex for Windows is a private alpha, its download links, the address of
-its update feed and its Ed25519 update key are private. Superlogical hasn't
-published them, so this repository mustn't either.
+While Rex for Windows is in a private beta, its download links, the address of
+its update feed and its Ed25519 update key are private. Superlogical shares the
+download with members of the Rex Discord but hasn't published any of these, so
+this repository mustn't either.
 
 - **Never put them anywhere in the repository**: not in code, comments, docs,
   tests, commit messages or the git history. That includes their host names,
@@ -100,7 +101,7 @@ published them, so this repository mustn't either.
   them, pin actions by commit, and print only build numbers and versions
   from the update script ([docs/updating.md](docs/updating.md#automatically)).
 
-These rules exist only because of the private alpha. Once Rex for Windows is
+These rules exist only because of the private beta. Once Rex for Windows is
 publicly available, they can be relaxed and the machinery behind them removed
 ([ROADMAP.md](ROADMAP.md#lifespan)): public download links can then go in the
 repository. The copyright rule above still applies.
