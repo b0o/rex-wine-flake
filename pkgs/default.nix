@@ -25,9 +25,11 @@ lib.makeScope newScope (self: {
   rex-bridge = self.callPackage ./rex-bridge {};
   rex-normaliz-proxy = self.callPackage ./rex-normaliz-proxy {};
   rex-unix-exec = self.callPackage ./rex-unix-exec {};
+  rex-vulkan-check = self.callPackage ./rex-vulkan-check {};
   rex-wine-app = self.callPackage ./rex-wine-app {};
   rex-wine-fetch-app = self.callPackage ./rex-wine-fetch-app {};
   rex-wine = self.callPackage ./rex-wine {};
+  rex-wine-with-mesa = self.rex-wine.override {bundledMesa = true;};
   rex-wine-update = self.callPackage ../scripts {};
   rex-wine-bench-layer = self.callPackage ../bench/layer {};
   rex-wine-bench = self.callPackage ../bench {};

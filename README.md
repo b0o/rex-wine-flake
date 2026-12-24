@@ -188,25 +188,30 @@ overlay, your nixpkgs must allow the unfree `rexapp.exe`, `rex-wine-app` and
 ### Other distros
 
 On distros other than NixOS, programs from Nix don't find your GPU drivers by
-default: they look in `/run/opengl-driver`, which only NixOS sets up.
+default: they look in `/run/opengl-driver`, which only NixOS sets up. If
+rex-wine finds no driver, it stops and tells you so. There are two fixes:
 
-With Home Manager 25.11 or newer, set this, switch, and run the `sudo` command
-it prints. NVIDIA's own driver needs a few more settings; see
-[GPU on non-NixOS systems](https://home-manager.dev/manual/unstable/usage/gpu-non-nixos.html).
+- **With Home Manager 25.11 or newer,** set this, switch, and run the `sudo`
+  command it prints. It fixes other programs from Nix too. NVIDIA's own driver
+  needs a few more settings; see
+  [GPU on non-NixOS systems](https://home-manager.dev/manual/unstable/usage/gpu-non-nixos.html).
 
-```nix
-targets.genericLinux.enable = true;
-```
+  ```nix
+  targets.genericLinux.enable = true;
+  ```
 
-To try rex-wine without that, point it at your system's drivers. This worked
-on Fedora 45 with AMD graphics; the folders differ between distros:
+- **For AMD and Intel GPUs,** run rex-wine with its own copy of Mesa's
+  drivers. It takes about 900 MB more disk space, and only uses them if it
+  finds no others:
 
-```sh
-LD_LIBRARY_PATH=/usr/lib64:/lib64 nix run github:b0o/rex-wine-flake
-```
+  ```sh
+  nix run github:b0o/rex-wine-flake#with-mesa
+  ```
 
-It's only a workaround: it mixes your system's libraries with Nix's, which can
-break when either is updated.
+  To install it, use the `rex-wine-with-mesa` package.
+
+Drivers set up another way, such as with
+[nixGL](https://github.com/nix-community/nixGL), work too.
 
 ### Binary cache (optional)
 
@@ -374,7 +379,7 @@ part in detail, along with measurements and testing notes.
 | System | Desktop | GPU | Notes |
 | --- | --- | --- | --- |
 | NixOS | niri | NVIDIA | The maintainer's setup |
-| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed the [driver workaround](#other-distros) and a Wine setting for the scale |
+| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed [GPU drivers](#other-distros) and a Wine setting for the scale |
 
 Does it work on yours? [Open an issue](https://github.com/b0o/rex-wine-flake/issues/new)
 with your system, desktop and GPU, and anything you had to change.
@@ -407,7 +412,8 @@ with your system, desktop and GPU, and anything you had to change.
 | *no Rex server at …* | Start the Rex server, or set `socket`. |
 | *the bridge didn't start* | Check `bridge.log`, run `rex-wine --stop`, then try again. |
 | New tabs fail or try to run PowerShell | Make sure `defaultShell` is on your `PATH`. |
-| Black window or crash at start | On distros other than NixOS, [set up your GPU drivers for Nix](#other-distros). Otherwise, check Vulkan with `vulkaninfo`, or try `REX_WINE_RENDERER=wined3d`. |
+| *Vulkan found no GPU driver* | On distros other than NixOS, [set up your GPU drivers for Nix](#other-distros). |
+| Black window or crash at start | Check Vulkan with `vulkaninfo`, or try `REX_WINE_RENDERER=wined3d`. |
 | No text | Keep `bundledFonts` on, or set `font_family` and `ui_font_family` to installed fonts. |
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |
