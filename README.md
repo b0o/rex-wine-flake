@@ -23,8 +23,9 @@ and a launcher. The app itself is unmodified; sessions, shells and your
 
 ## Quick start
 
-You need x86_64 Linux with Nix flakes, Vulkan drivers, a Wayland compositor
-or an X11 session, and a running Rex server, preferably a recent one: the app
+You need x86_64 Linux with Nix flakes, Vulkan drivers (on distros other than
+NixOS, [set them up for Nix](#other-distros) first), a Wayland compositor or
+an X11 session, and a running Rex server, preferably a recent one: the app
 works with older servers, but some of its features need a newer one (see
 [Installing on Linux](https://www.superlogical.com/rex/docs/linux/installation)).
 
@@ -63,6 +64,7 @@ To install it for good, use the [Home Manager module](#home-manager) or the
 - [Installing](#installing)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
+- [Reported working](#reported-working)
 - [Limitations](#limitations)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
@@ -182,6 +184,29 @@ arguments. `overlays.default` adds `rex-wine`, `rex-wine-app`,
 `rex-wine-fetch-app`, `wine-wayland-patched` and `rexWinePackages`. With the
 overlay, your nixpkgs must allow the unfree `rexapp.exe`, `rex-wine-app` and
 `rex-wine`.
+
+### Other distros
+
+On distros other than NixOS, programs from Nix don't find your GPU drivers by
+default: they look in `/run/opengl-driver`, which only NixOS sets up.
+
+With Home Manager 25.11 or newer, set this, switch, and run the `sudo` command
+it prints. NVIDIA's own driver needs a few more settings; see
+[GPU on non-NixOS systems](https://home-manager.dev/manual/unstable/usage/gpu-non-nixos.html).
+
+```nix
+targets.genericLinux.enable = true;
+```
+
+To try rex-wine without that, point it at your system's drivers. This worked
+on Fedora 45 with AMD graphics; the folders differ between distros:
+
+```sh
+LD_LIBRARY_PATH=/usr/lib64:/lib64 nix run github:b0o/rex-wine-flake
+```
+
+It's only a workaround: it mixes your system's libraries with Nix's, which can
+break when either is updated.
 
 ### Binary cache (optional)
 
@@ -344,11 +369,21 @@ services.udev.extraRules = ''KERNEL=="ntsync", MODE="0644"'';
 [docs/rex-windows-under-wine.md](docs/rex-windows-under-wine.md) explains each
 part in detail, along with measurements and testing notes.
 
+## Reported working
+
+| System | Desktop | GPU | Notes |
+| --- | --- | --- | --- |
+| NixOS | niri | NVIDIA | The maintainer's setup |
+| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed the [driver workaround](#other-distros) and a Wine setting for the scale |
+
+Does it work on yours? [Open an issue](https://github.com/b0o/rex-wine-flake/issues/new)
+with your system, desktop and GPU, and anything you had to change.
+
 ## Limitations
 
-- Tested only with niri, an NVIDIA GPU and a US keyboard layout. Other
-  compositors, GPUs, fractional scaling, the X11 driver and AltGr layouts are
-  untested.
+- Developed and tested only with niri, an NVIDIA GPU and a US keyboard
+  layout. Other setups rely on [reports](#reported-working); fractional
+  scaling, the X11 driver and AltGr layouts are untested.
 - The app can't use partial rendering under Wine; it redraws full frames
   ([Performance](#performance)).
 - `ssh://` hosts start the remote account's login shell.
@@ -372,7 +407,7 @@ part in detail, along with measurements and testing notes.
 | *no Rex server at …* | Start the Rex server, or set `socket`. |
 | *the bridge didn't start* | Check `bridge.log`, run `rex-wine --stop`, then try again. |
 | New tabs fail or try to run PowerShell | Make sure `defaultShell` is on your `PATH`. |
-| Black window or crash at start | Check Vulkan with `vulkaninfo`, or try `REX_WINE_RENDERER=wined3d`. |
+| Black window or crash at start | On distros other than NixOS, [set up your GPU drivers for Nix](#other-distros). Otherwise, check Vulkan with `vulkaninfo`, or try `REX_WINE_RENDERER=wined3d`. |
 | No text | Keep `bundledFonts` on, or set `font_family` and `ui_font_family` to installed fonts. |
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |
