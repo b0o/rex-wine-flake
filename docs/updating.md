@@ -120,17 +120,18 @@ nix build .#rex-wine
 `update` downloads the build, checks its size and Ed25519 signature against
 the feed, checks that it still imports what the `normaliz.dll` proxy relies
 on, checks that its default `config.ini` still has every setting rex-wine
-forces (`pkgs/rex-wine/forced-settings.json`), checks that the feed address
+forces or seeds (`pkgs/rex-wine/forced-settings.json` and
+`initial-config.ini`), checks that the feed address
 inside the app is `REX_WINE_FEED_URL` or redirects to it (an address, or
 redirect, off `superlogical.com` is never requested), rewrites
 `sources.json` and adds the build to the Nix store.
 Without a build number it never goes back to an older build.
 
-If a build renames a forced setting, `update` fails and names it. Put the
-new key in `forced-settings.json`; if it's an updater key, move the old one
-to `updaterOlderBuilds`, so older builds (via `app.hash`) keep the updater
-off too. The app reports keys it doesn't know (`--config: unknown setting`)
-on stderr, which is harmless. Commit as
+If a build renames a forced or seeded setting, `update` fails and names it.
+Put the new key in `forced-settings.json` or `initial-config.ini`; if it's
+an updater key, move the old one to `updaterOlderBuilds`, so older builds
+(via `app.hash`) keep the updater off too. The app reports keys it doesn't
+know (`--config: unknown setting`) on stderr, which is harmless. Commit as
 `chore(app): update to build <N>`, with the changelog entries in the
 description.
 

@@ -8,7 +8,8 @@
 Run it in a checkout of this repository. It checks the build's size and its
 Ed25519 signature the way the app's own updater does, checks that the app
 still imports what the normaliz.dll proxy relies on and still has every
-setting rex-wine forces (pkgs/rex-wine/forced-settings.json), rewrites
+setting rex-wine forces or seeds (pkgs/rex-wine/forced-settings.json and
+initial-config.ini), rewrites
 pkgs/rex-wine-app/sources.json, and adds the build to the Nix store. Without
 BUILD it only moves forward: it never pins a build older than the pinned one.
 
@@ -297,36 +298,37 @@ def missing_proxy_imports(data: bytes) -> list[str]:
     ]
 
 
-def default_config_keys(data: bytes) -> set[str] | None:
-    """The setting names in the default config.ini the app embeds, if found.
-
-    It's a block of text with a `version = ` line and an [updates] section;
-    lines are `key = value`, and a [section] line prefixes the keys after it.
-    """
-    for chunk in data.split(b"\0"):
-        if len(chunk) < 4096 or b"\nversion " not in chunk or b"[updates]" not in chunk:
+def ini_keys(text: str) -> list[str]:
+    """The setting names in config.ini text: lines are `key = value`, and a
+    [section] line prefixes the keys after it ([] or [*] ends the section)."""
+    keys, section = [], ""
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
             continue
-        keys, section = set(), ""
-        for line in chunk.decode("utf-8", "replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if match := re.fullmatch(r"\[([^\]]*)\]", line):
-                section = "" if match[1] in ("", "*") else match[1] + "."
-            elif match := re.match(r"([A-Za-z0-9_.]+)\s*=", line):
-                keys.add(section + match[1])
-        return keys
+        if match := re.fullmatch(r"\[([^\]]*)\]", line):
+            section = "" if match[1] in ("", "*") else match[1] + "."
+        elif match := re.match(r"([A-Za-z0-9_.]+)\s*=", line):
+            keys.append(section + match[1])
+    return keys
+
+
+def default_config_keys(data: bytes) -> set[str] | None:
+    """The setting names in the default config.ini the app embeds, if found:
+    a block of text with a `version = ` line and an [updates] section."""
+    for chunk in data.split(b"\0"):
+        if len(chunk) >= 4096 and b"\nversion " in chunk and b"[updates]" in chunk:
+            return set(ini_keys(chunk.decode("utf-8", "replace")))
     return None
 
 
-def missing_forced_settings(data: bytes, forced: dict) -> list[str]:
-    """The settings rex-wine forces (but not those for older builds) that the
-    app's default config.ini no longer has. A shell's `disabled` counts if the
-    shell is there: the app's comments document it for every shell."""
+def missing_settings(data: bytes, wanted: list[str]) -> list[str]:
+    """The settings in wanted that the app's default config.ini no longer has.
+    A shell's `disabled` counts if the shell is there: the app's comments
+    document it for every shell."""
     keys = default_config_keys(data)
     if keys is None:
-        fail("couldn't find the app's default config.ini to check the forced settings")
-    wanted = [*forced["updater"], *forced["defaults"]]
+        fail("couldn't find the app's default config.ini to check rex-wine's settings")
 
     def known(key: str) -> bool:
         if match := re.fullmatch(r"(shells\.[^.]+)\.disabled", key):
@@ -334,6 +336,14 @@ def missing_forced_settings(data: bytes, forced: dict) -> list[str]:
         return key in keys
 
     return [key for key in wanted if not known(key)]
+
+
+def checked_settings(root: Path) -> list[str]:
+    """The settings rex-wine forces (not those only for older builds) and those
+    it seeds config.ini with."""
+    forced = json.loads((root / "pkgs/rex-wine/forced-settings.json").read_text())
+    seeded = ini_keys((root / "pkgs/rex-wine/initial-config.ini").read_text())
+    return [*forced["updater"], *forced["defaults"], *seeded]
 
 
 def tag_key(data: bytes) -> bytes:
@@ -478,7 +488,7 @@ def main() -> None:
     if not sources_path.is_file():
         fail(f"{sources_path} is missing")
     sources = json.loads(sources_path.read_text())
-    forced = json.loads((root / "pkgs/rex-wine/forced-settings.json").read_text())
+    wanted_settings = checked_settings(root)
 
     feed = os.environ.get("REX_WINE_FEED_URL", "").strip()
     key = os.environ.get("REX_WINE_UPDATE_KEY", "").strip()
@@ -598,12 +608,13 @@ def main() -> None:
                     f"{', '.join(missing_imports)}\n"
                     "update: the proxy (pkgs/rex-normaliz-proxy) needs another way in; see docs/"
                 )
-            if missing_settings := missing_forced_settings(data, forced):
+            if missing_keys := missing_settings(data, wanted_settings):
                 fail(
-                    f"build {build} no longer has these settings rex-wine forces: "
-                    f"{', '.join(missing_settings)}\n"
+                    f"build {build} no longer has these settings rex-wine forces or seeds: "
+                    f"{', '.join(missing_keys)}\n"
                     "update: replace them in pkgs/rex-wine/forced-settings.json (keep a "
-                    "replaced updater key in updaterOlderBuilds, for older builds)"
+                    "replaced updater key in updaterOlderBuilds, for older builds) or "
+                    "pkgs/rex-wine/initial-config.ini"
                 )
             pinned_data = data
         else:
