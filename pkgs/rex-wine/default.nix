@@ -16,6 +16,7 @@
   makeDesktopItem,
   symlinkJoin,
   coreutils,
+  findutils,
   procps,
   util-linux,
   gnugrep,
@@ -165,7 +166,7 @@ let
 
   launcher = writeShellApplication {
     name = "rex-wine";
-    runtimeInputs = [wine coreutils procps util-linux gnugrep gawk];
+    runtimeInputs = [wine coreutils findutils procps util-linux gnugrep gawk];
     text = ''
       data=${
         if dataDir != null
