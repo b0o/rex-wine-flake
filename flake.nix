@@ -115,6 +115,8 @@
             rex-wine-bench
             ;
 
+          wine-dwrite-subpixel = scope.wine-wayland-patched.tests.subpixel;
+
           # The launcher (and its shellcheck) with a stand-in app: the app
           # isn't publicly downloadable, so CI only builds the real one when
           # it has the feed.

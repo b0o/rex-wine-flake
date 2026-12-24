@@ -13,7 +13,7 @@ most:
   text or images to a commit, cache or artifact. This always applies; the only
   exception is the GUI tests' screenshots, in CI.
 - Run `nix fmt .` and `nix flake check` after changes.
-- Don't rebuild all of Wine; only `win32u.so` and `winewayland.so` are
-  patched.
+- Don't rebuild all of Wine; only `win32u.so`, `winewayland.so` and `dwrite`
+  are patched.
 - Use conventional commits. Don't commit, push or open pull requests unless
   asked.
