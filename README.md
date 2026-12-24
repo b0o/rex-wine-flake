@@ -226,6 +226,7 @@ Under `programs.rex-wine`:
 | `hideMaximized` | `true` | Hide the maximized state from the app, so it fits its window rather than the whole monitor. |
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
+| `disabledWineDrivers` | Bluetooth, USB, HID | Wine drivers not to load. They copy devices into Wine's registry, which the app doesn't need; Bluetooth's made it grow until the app froze. `[]` loads them all. |
 | `desktopEntry.enable`, `.name`, `.icon` | `true`, `"Rex (Windows)"`, `"rex-wine"` | The desktop entry. The icon is a theme name or a file; `"rex-wine"` is the app's own. |
 | `ssh.disableMultiplexing` | `true` | With `programs.ssh.enable`, turn off `ControlMaster` for ssh started from Wine. Required for `ssh://` hosts. See [ssh](#ssh). |
 | `app.hash`, `app.version` | `null` | Use a build other than the pinned one ([Which build you get](#which-build-you-get)). |

@@ -72,6 +72,10 @@
   hideMaximized ? true,
   # WINEDEBUG's default.
   wineDebug ? "-all",
+  # Wine drivers not to load. These mirror Bluetooth, USB and HID devices
+  # into the registry, which the app doesn't need (keyboard and mouse come
+  # through the display driver); Bluetooth's grew it to hundreds of MB.
+  disabledWineDrivers ? ["winebth.sys" "winebus.sys" "winehid.sys" "wineusb.sys"],
   # Make the app's default fonts available: Cascadia Mono for terminals, and
   # Inter Variable in place of Segoe UI (which isn't free). Without them, and
   # without fonts named in config.ini, the app draws no text at all.
@@ -179,8 +183,8 @@ let
           [ -n "''${${name}+set}" ] || export ${name}=${lib.escapeShellArg value}
         '')
         environment)}      # No Linux menu entries or file associations, no Mono or Gecko prompts,
-      # and no Bluetooth driver (see the registry clean-up below).
-      export WINEDLLOVERRIDES="winemenubuilder.exe=d;mscoree=;mshtml=;winebth.sys=d"
+      # and not the drivers in disabledWineDrivers.
+      export WINEDLLOVERRIDES=${lib.escapeShellArg (lib.concatStringsSep ";" (["winemenubuilder.exe=d" "mscoree=" "mshtml="] ++ map (drv: "${drv}=d") disabledWineDrivers))}
       # Set inside Rex terminals, where they point at that terminal's server.
       unset REX_SERVER REX_SESSION REX_BLOCK REX_CLIENT REX_RUNTIME_DIR
 
@@ -206,17 +210,19 @@ let
 
       mkdir -p "$data"
 
-      # Wine's Bluetooth driver copies every device the system sees into the
-      # registry. Nearby devices that keep changing their addresses grew it to
-      # hundreds of MB over a few days, and wineserver stalls the app for
-      # seconds each time it saves it. The driver is off (WINEDLLOVERRIDES);
-      # this removes the devices it added, while no Wine runs in the prefix.
-      reg=$WINEPREFIX/system.reg
-      if [ -f "$reg" ] && [ -z "$(prefix_pids wineserver)" ] && grep -q WINEBTH "$reg"; then
-        awk '/^\[/ { skip = index($0, "WINEBTH") > 0 } !skip' "$reg" >"$reg.tmp"
-        mv "$reg.tmp" "$reg"
-        echo "rex-wine: removed Wine's Bluetooth devices from the registry" >&2
-      fi
+      ${lib.optionalString (lib.elem "winebth.sys" disabledWineDrivers) ''
+        # Wine's Bluetooth driver copies every device the system sees into the
+        # registry. Nearby devices that keep changing their addresses grew it
+        # to hundreds of MB over a few days, and wineserver stalls the app for
+        # seconds each time it saves it. With the driver off, this removes the
+        # devices it added, while no Wine runs in the prefix.
+        reg=$WINEPREFIX/system.reg
+        if [ -f "$reg" ] && [ -z "$(prefix_pids wineserver)" ] && grep -q WINEBTH "$reg"; then
+          awk '/^\[/ { skip = index($0, "WINEBTH") > 0 } !skip' "$reg" >"$reg.tmp"
+          mv "$reg.tmp" "$reg"
+          echo "rex-wine: removed Wine's Bluetooth devices from the registry" >&2
+        fi
+      ''}
 
       driver=''${REX_WINE_DRIVER:-${driver}}
       if [ "$driver" = auto ]; then

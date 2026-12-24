@@ -251,6 +251,20 @@ in {
       '';
     };
 
+    disabledWineDrivers = mkOption {
+      type = types.listOf types.str;
+      default = ["winebth.sys" "winebus.sys" "winehid.sys" "wineusb.sys"];
+      example = ["winebth.sys"];
+      description = ''
+        Wine drivers not to load, by file name. The defaults mirror Bluetooth,
+        USB and HID devices into Wine's registry, which the app doesn't need
+        (keyboard and mouse come through the display driver). The Bluetooth
+        driver grew the registry to hundreds of MB, making the app freeze
+        whenever Wine saved it; while it's listed, its devices are also
+        removed from the registry. `[]` loads them all.
+      '';
+    };
+
     wineDebug = mkOption {
       type = types.str;
       default = "-all";
@@ -363,6 +377,7 @@ in {
         hideMaximized
         bundledFonts
         wineDebug
+        disabledWineDrivers
         ;
       desktopEntry = cfg.desktopEntry.enable;
       desktopName = cfg.desktopEntry.name;
