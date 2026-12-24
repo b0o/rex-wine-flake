@@ -47,7 +47,9 @@ Things we know we want to improve. None of them block using rex-wine today.
 ## Wine
 
 - **Offer the Wayland patches upstream** (monitors, modifiers, AltGr). Until
-  they land, re-check them on every Wine Staging update.
+  they land, re-check them on every Wine Staging update. The touchpad patch is
+  Proton-GE's; drop it once Wine has
+  [its own](https://gitlab.winehq.org/wine/wine/-/merge_requests/4809).
 - **Tiled (partial) rendering** needs real DirectComposition support in Wine
   or DXVK ([§9.2](docs/rex-windows-under-wine.md#92-tiled-partial-rendering-and-directcomposition)).
 

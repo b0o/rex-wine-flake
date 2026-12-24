@@ -11,6 +11,10 @@ The rest of this repository is MIT-licensed (see `LICENSE` at the top).
 - `wine-wayland-modifiers.patch`: modifiers reported without key events, and
   AltGr characters only where AltGr changes the key
   (`dlls/winewayland.drv/wayland_keyboard.c`).
+- `wine-wayland-touchpad.patch`: smooth scrolling, as from touchpads
+  (`dlls/winewayland.drv/{waylanddrv.h,wayland_pointer.c}`). Based on Etaash
+  Mathamsetty's patch in
+  [Proton-GE](https://github.com/GloriousEggroll/proton-ge-custom).
 
 Keep them to those two libraries (`win32u.so`, `winewayland.so`): the package
 rebuilds only those, and a patch touching `include/`, the server protocol or

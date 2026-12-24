@@ -53,6 +53,12 @@ useful too. [bench/](bench/README.md) measures your setup.
   `winewayland.so`, and only those two are rebuilt
   ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
 
+- Looking for a fix for Wine's Wayland driver? Proton-GE may
+  [have a patch](https://github.com/GloriousEggroll/proton-ge-custom/tree/master/patches/wine-hotfixes/wine-wayland).
+  Most need adapting to our Wine, so copy what you need into
+  [`pkgs/wine-wayland-patched/patches/`](pkgs/wine-wayland-patched/patches/)
+  and credit the author, in the patch and in the README there.
+
 - Test changes to the launcher, Wine or the bridge with `nix run .#gui-test`,
   and add a test for a bug you fix ([tests/gui/](tests/gui/README.md)).
 

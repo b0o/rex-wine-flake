@@ -1,4 +1,4 @@
-# Wine Staging (WoW64) with two fixes to its Wayland driver, rebuilding only
+# Wine Staging (WoW64) with fixes to its Wayland driver, rebuilding only
 # the two libraries they change.
 #
 # wine-wayland-monitors.patch fixes three things that broke maximized and
@@ -17,6 +17,9 @@
 # character: Wine reads Ctrl+Alt as AltGr, and gave every key an AltGr
 # character even where AltGr changes nothing (all of a US layout), so Rex took
 # Ctrl+Alt+J and Ctrl+Alt+K as text and not as shortcuts.
+#
+# wine-wayland-touchpad.patch makes touchpads scroll: the Wayland driver only
+# knew a mouse wheel's steps, and ignored their smooth scrolling.
 #
 # The patches only change win32u.so and winewayland.so, so instead of
 # rebuilding all of Wine, build just those two from the same source and
@@ -44,6 +47,7 @@
       ++ [
         ./patches/wine-wayland-monitors.patch
         ./patches/wine-wayland-modifiers.patch
+        ./patches/wine-wayland-touchpad.patch
       ];
     buildFlags = wineLibs;
     installPhase = ''
