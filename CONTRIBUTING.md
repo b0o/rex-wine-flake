@@ -10,6 +10,9 @@ Say which compositor, GPU and keyboard layout you use, and include the output
 of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
 `wineboot.log`). Check them for private links first (see below).
 
+For performance, use the *Performance report* issue form; how it feels is
+useful too. [bench/](bench/README.md) measures your setup.
+
 ## Making changes
 
 - Run `nix fmt .` and `nix flake check` before you open a pull request.
@@ -49,6 +52,10 @@ of `rex-wine` and the logs in `~/.local/share/rex-wine/` (`bridge.log`,
 - Don't rebuild all of Wine: the patches only touch `win32u.so` and
   `winewayland.so`, and only those two are rebuilt
   ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
+
+- Back performance claims and settings advice with measurements: run
+  [bench/](bench/README.md) before and after, and add the results to
+  `bench/results/`.
 
 - Keep the docs in step with the code. The README is for users; details go
   in [docs/](docs/).

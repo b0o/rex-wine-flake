@@ -286,6 +286,38 @@ Match exec "test -n \"$WINEPREFIX\""
   ControlPath none
 ```
 
+### Performance
+
+Under Wine the app can't redraw only what changed; it redraws whole frames
+([§9.2][partial]). In testing, the settings that mattered were:
+
+- **Vsync.** rex-wine seeds `config.ini` with `win32.vsync = false`: less
+  CPU under load (19.5% instead of 23.9% of a core with every pane busy),
+  and no hitches seen. With vsync on, a key showed up ~8 ms sooner when
+  the app was otherwise idle, at the cost of more CPU and a few unexplained
+  ~0.5 s outliers.
+
+- **Cursor blink** is the app's only redraw while idle. To stop it, add
+  this to `config.ini` (`[]` returns to the global section, so it works at
+  the end of the file):
+
+  ```ini
+  []
+  cursor_blink = false
+  ```
+
+The other effects (animations, smooth scrolling, the cursor trail,
+transparency, blur and tiled rendering) didn't change CPU use or how soon a
+key showed up, but the motion they add takes longer to settle, which may
+make typing *feel* slower (that isn't measured). Set them to taste. Details
+are in [§9.4][settings] and [bench/](bench/), which measures your own
+setup. Reports from other machines are welcome, including how it feels:
+open a [performance report][perf-report].
+
+[settings]: docs/rex-windows-under-wine.md#94-settings-and-responsiveness-build-893
+[partial]: docs/rex-windows-under-wine.md#92-tiled-partial-rendering-and-directcomposition
+[perf-report]: https://github.com/b0o/rex-wine-flake/issues/new?template=performance.yml
+
 ### ntsync (optional)
 
 Wine uses `/dev/ntsync` when it's readable. It made no measurable difference
@@ -316,7 +348,8 @@ part in detail, along with measurements and testing notes.
 - Tested only with niri, an NVIDIA GPU and a US keyboard layout. Other
   compositors, GPUs, fractional scaling, the X11 driver and AltGr layouts are
   untested.
-- The app can't use partial rendering under Wine; it redraws full frames.
+- The app can't use partial rendering under Wine; it redraws full frames
+  ([Performance](#performance)).
 - `ssh://` hosts start the remote account's login shell.
 - ssh's error messages appear in `rex-wine`'s output, not in the app.
   Authentication must work non-interactively (an agent or an unencrypted key),

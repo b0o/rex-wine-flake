@@ -1,0 +1,101 @@
+name: Performance report
+description: How Rex for Windows performs under rex-wine on your machine, measured or as it feels.
+title: "perf: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports from other GPUs, compositors and resolutions help tell
+        which settings matter. How it *feels* is useful too, even without
+        measurements. `nix run github:b0o/rex-wine-flake#bench` measures CPU,
+        frames and key-to-screen latency (see `bench/README.md`).
+
+        Don't paste the app's download links or update-feed address here,
+        and check logs for them first.
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: e.g. NVIDIA RTX 4080, 620.85.02; AMD RX 7800 XT, Mesa 26.0
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU
+    validations:
+      required: true
+  - type: input
+    id: compositor
+    attributes:
+      label: Compositor and version
+      placeholder: e.g. niri 26.04, sway 1.12, Hyprland 0.52, GNOME 49 (or X11)
+    validations:
+      required: true
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor resolution, refresh rate and scale
+      placeholder: e.g. 3840x2160 at 60 Hz, scale 1
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution
+      placeholder: e.g. NixOS 26.05, Arch
+  - type: input
+    id: flake
+    attributes:
+      label: rex-wine-flake revision
+      description: The flake's commit (from your flake.lock or `nix flake metadata`).
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Rex for Windows build
+      description: The build number or version, e.g. 893 or 0.1.1-preview.60.
+    validations:
+      required: true
+  - type: checkboxes
+    id: slow
+    attributes:
+      label: What feels slow?
+      options:
+        - label: Typing
+        - label: Scrolling
+        - label: Switching panes or tabs
+        - label: Resizing
+        - label: Heavy output
+        - label: CPU use while idle
+  - type: checkboxes
+    id: apps
+    attributes:
+      label: In which programs?
+      options:
+        - label: Neovim
+        - label: OpenCode or other coding agents
+        - label: Build logs
+        - label: Pagers (less, bat, ...)
+        - label: Other (describe below)
+  - type: textarea
+    id: description
+    attributes:
+      label: What you notice
+      description: >-
+        Describe it in your own words: what you were doing, what felt slow or
+        jerky, and how it compares with other terminals or Rex clients.
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: config.ini settings you changed
+      description: From the app's Settings page or config.ini, e.g. vsync, cursor_blink, animations.
+      render: ini
+  - type: textarea
+    id: bench
+    attributes:
+      label: rex-bench results (optional)
+      description: Paste or attach results.md from `nix run github:b0o/rex-wine-flake#bench`.

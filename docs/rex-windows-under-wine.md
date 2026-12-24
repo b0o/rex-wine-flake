@@ -483,6 +483,59 @@ DXVK `dxvk.latencySleep = False` was slightly *worse* (8.5% idle).
   - Rex's `[render] frames: … full, … partial, … skipped` counters only print
     with the self-check on, so check partial presenting in a separate run.
 
+### 9.4 Settings and responsiveness (build 893)
+
+Measured with [bench/](../bench/) (or the scripts it was made from) on one
+machine: build 893 (`0.1.1-preview.60`), Wine 11.23 Staging and DXVK, niri,
+an NVIDIA RTX 4080, the window fullscreen at 3840×2160 and 60 Hz with four
+panes, and a private Rex server. Each configuration ran twice, in opposite
+orders. The full tables are in
+[bench/results/](../bench/results/2026-12-19-rtx4080-niri-4k.md).
+
+- **CPU** is the app's, as in §9.3. It's far below §9.3's numbers, which
+  came from earlier builds and settings and weren't compared in one setup.
+- **Frames:** a Vulkan layer logs the time of every present.
+- **Latency:** the layer also hashes the top of the typing pane in every
+  frame, so the first new hash after a key is the first frame that shows
+  it. Keys came through `rex send` and through wtype (the keyboard path).
+  The compositor and display come on top.
+
+Findings:
+
+- **Vsync is a trade-off.** Off (what rex-wine seeds), the app used less CPU
+  under load: 19.5% instead of 23.9% with every pane busy, 19% instead of
+  23% under a flood, where frame times were also more even (99th percentile
+  ~21 ms instead of ~27 ms). On, a key showed up sooner: 14.5 ms instead of
+  22.8 ms through the keyboard when idle (wtype itself takes ~9 ms), 15.5
+  instead of 23.8 ms for `j` in `less`, but only ~2 ms sooner with every
+  pane busy (31 vs 33 ms). With vsync on, a few keyboard probes took
+  ~0.5 s; most or all of them were probably a detection artifact, but that
+  isn't settled.
+- **Cursor blink is the only idle redraw** (2 frames/s). Off, the idle app
+  presents nothing and uses no measurable CPU (0.3–0.5% otherwise).
+- **Tiled rendering, animations, smooth scrolling, the cursor trail,
+  transparency and blur made no measurable difference** to CPU, frame times
+  or when a key first shows up, alone or together.
+- **Frame rate isn't a responsiveness metric.** With four pagers following
+  growing files, runs of the same configuration landed at either ~59 or
+  ~40 fps, independent of the settings; and with animations off the app
+  presents fewer frames by design.
+- **Not measured:** when the screen settles after a change. Animations, the
+  cursor trail and smooth scrolling don't delay the first frame, but the
+  motion after it takes longer; typing in Neovim and OpenCode subjectively
+  felt slightly less responsive with them on. GPU load, the compositor's
+  and display's latency, mouse scrolling and resizing weren't measured
+  either.
+- **Gotchas:**
+  - Output that repeats with a period that divides the scroll (e.g.
+    `seq 1 20` in a loop) scrolls into identical frames, and the app then
+    stops presenting; the window looks frozen though it isn't. Use output
+    that changes, e.g. an increasing count.
+  - A headless compositor (sway with `WLR_BACKENDS=headless`) understated
+    the app's CPU several times over, with builds 879 and 893 alike, so it
+    isn't a substitute for a real one.
+  - Hashing frames costs the app CPU, so measure CPU in separate runs.
+
 ## 10. Fonts
 
 - **Wine can't draw the bold faces of Inter's `.ttc` collection**: bold UI text
@@ -719,6 +772,18 @@ Facts that make this safe and some limits:
 - **CPU:** sample `utime+stime` from `/proc/<pid>/stat` over a fixed window; per
   thread (`/proc/<pid>/task/*`) with `voluntary_ctxt_switches` to spot
   busy-waking threads such as `dxvk-frame`.
+- **Frames and latency:** a minimal Vulkan layer
+  ([bench/layer](../bench/layer/presentlog.c), loaded with
+  `VK_ADD_LAYER_PATH` and `VK_INSTANCE_LAYERS` for the test app only) that
+  writes the `CLOCK_MONOTONIC` time of each `vkQueuePresentKHR` to a file,
+  optionally with a hash of a region of the frame. It's the clock Python's
+  `time.monotonic()` uses, so presents line up with the test's own events,
+  e.g. the key that a new hash shows ([§9.4](#94-settings-and-responsiveness-build-893)).
+- **A private Rex server:** `rex server run` with `HOME`, the `XDG_*`
+  directories and `XDG_RUNTIME_DIR` all pointing into a scratch directory,
+  so tests never touch the user's sessions. The app then needs
+  `WAYLAND_DISPLAY` as an absolute path to the real compositor's socket.
+  [bench/](../bench/) does both.
 - **Image checks:** the standard deviation of a screenshot (ImageMagick
   `%[fx:standard_deviation]`) cheaply distinguishes a black window from a
   rendered one.
@@ -757,10 +822,12 @@ Facts that make this safe and some limits:
 | Launcher | `pkgs/rex-wine` | [§14](#14-wine-prefix-and-process-lifecycle); options are its `override` arguments. |
 | Home Manager module | `modules/home-manager.nix` | `programs.rex-wine`, including the ssh block from [§12.3](#123-ssh-config-gotchas). |
 | Updates | `scripts/update.py` | Verifies the signature and size, records the bundled server's version, checks the proxy's imports; see [updating](updating.md). |
+| Benchmark | `bench/` | `rex-bench` (`nix run .#bench`) and its Vulkan layer, [§9.4](#94-settings-and-responsiveness-build-893). |
 
 Defaults that proved right and are built in: DXVK, the updater off, the
 Windows shells disabled, the tray off, and (seeded into a new `config.ini`)
-vsync off. The display driver is chosen from the session (`auto`): Wayland,
+vsync off, which trades a few ms of latency for less CPU
+([§9.4](#94-settings-and-responsiveness-build-893)). The display driver is chosen from the session (`auto`): Wayland,
 the tested path, when `WAYLAND_DISPLAY` is set, otherwise X11.
 
 Requirements: a running Linux Rex server new enough for the pinned build,
