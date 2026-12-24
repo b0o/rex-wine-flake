@@ -5,8 +5,9 @@ name: update
 # Secrets: REX_WINE_FEED_URL and REX_WINE_UPDATE_KEY (see docs/updating.md).
 # Optional: REX_WINE_PR_TOKEN, a token that may open pull requests; GitHub
 # doesn't run the ci workflow on pull requests opened with the default token,
-# so this job builds the update itself before opening one. automerge.yml
-# merges the pull request once Copilot has approved it and CI has passed.
+# so this job builds the update itself before opening one. It also requests
+# Copilot's review with this token. automerge.yml merges the pull request once
+# Copilot has approved it and CI has passed.
 #
 # Actions are pinned by commit; the comment names the release.
 
@@ -69,6 +70,7 @@ jobs:
         name: Build the new build
         run: nix build -L --no-link .#rex-wine
       - if: steps.update.outputs.build
+        id: pr
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
           token: ${{ secrets.REX_WINE_PR_TOKEN || github.token }}
@@ -89,3 +91,35 @@ jobs:
           add-paths: |
             pkgs/rex-wine-app/sources.json
             .github/badges/rex-wine-app.json
+      # The ruleset doesn't request Copilot's review, so pull requests from
+      # others don't get one automatically. Each push dismisses Copilot's
+      # approval, so this requests a review after every push. Only a user with
+      # Copilot can request one; the workflow's own token can't.
+      - if: >-
+          steps.pr.outputs.pull-request-operation == 'created' ||
+          steps.pr.outputs.pull-request-operation == 'updated'
+        name: Request Copilot's review
+        env:
+          GH_TOKEN: ${{ secrets.REX_WINE_PR_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No REX_WINE_PR_TOKEN; request Copilot's review on #$PR by hand."
+            exit 0
+          fi
+          response="$RUNNER_TEMP/copilot-review.json"
+          status=$(curl -sS -o "$response" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            "https://api.github.com/repos/$REPO/pulls/$PR/copilot-code-review")
+          case "$status" in
+            201) echo "Requested Copilot's review on #$PR." ;;
+            409) echo "A Copilot review of #$PR is already pending." ;;
+            *)
+              echo "::error::Requesting Copilot's review on #$PR failed with HTTP $status."
+              jq -c '{message, failure_reason}' "$response" || true
+              exit 1
+              ;;
+          esac

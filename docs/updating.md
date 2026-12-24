@@ -46,8 +46,12 @@ build, runs do nothing. With `REX_WINE_PR_TOKEN`, the `ci` workflow builds the
 pull request too.
 
 Copilot reviews the pull request, following
-[the review instructions](../.github/instructions/rex-wine-app-update.instructions.md)
-(the `main` ruleset requests the review on every push). Copilot's approval
+[the review instructions](../.github/instructions/rex-wine-app-update.instructions.md).
+The `update` workflow requests the review with `REX_WINE_PR_TOKEN` after
+every push to the pull request; without that token, request it by hand. The
+`main` ruleset doesn't request Copilot's review, so other pull requests,
+including ones from forks, only get one when a maintainer requests it.
+Copilot's approval
 counts toward the ruleset's one required approval only on pull requests that
 change nothing but `sources.json` and the badge (the file paths under
 Copilot → Code review in the repository's settings). Once Copilot has
@@ -78,7 +82,7 @@ has tested exactly what `main` becomes. If `main` moves on while an update
 pull request is open, `automerge` starts the `update` workflow, which rebuilds
 the pull request on top of `main` with `REX_WINE_PR_TOKEN` (pushes with the
 workflow's own token wouldn't start CI). That push dismisses Copilot's
-approval, Copilot reviews again, and CI runs again.
+approval; the workflow requests Copilot's review again, and CI runs again.
 
 GitHub doesn't start workflows for pushes made with a workflow's own token, so
 after merging, `automerge` starts the `ci` workflow on `main` itself, for
