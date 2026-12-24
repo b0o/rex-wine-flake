@@ -6,8 +6,6 @@
 [![Rex Windows client](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb0o%2Frex-wine-flake%2Fmain%2F.github%2Fbadges%2Frex-wine-app.json)](https://www.superlogical.com/rex/changelog?platform=windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
----
-
 A Nix flake for Superlogical's [Rex](https://www.superlogical.com/rex) for Windows client
 on Linux, under Wine, connected to the Rex server on your Linux machine.
 
@@ -16,6 +14,8 @@ The Windows client works well under Wine with a few fixes, and this flake
 packages it with those fixes: a patched Wine, a bridge to the Linux server,
 and a launcher. The app itself is unmodified; sessions, shells and your
 `init.lua` stay with the Linux server.
+
+<img width="2880" height="1800" alt="rex-wine-readme" src="https://github.com/user-attachments/assets/31c71f67-006a-4e96-8353-44a42f0c1863" />
 
 > [!NOTE]
 > *This is an unofficial project, not affiliated with or endorsed by
