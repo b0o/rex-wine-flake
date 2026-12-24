@@ -204,6 +204,7 @@ class App:
         self.desktop = desktop
         self.log = desktop.root / "app.log"
         self.process: subprocess.Popen[bytes] | None = None
+        self.starts = 0
 
     @property
     def input(self) -> Input:
@@ -212,12 +213,18 @@ class App:
 
     # Starting and stopping
 
+    @property
+    def label(self) -> str:
+        """Its name for `rex -C`: new each start, as the server remembers closed apps a while."""
+        return f"{LABEL}-{self.starts}"
+
     def start(self, launcher: str = "REX_GUI_LAUNCHER", **env: str) -> None:
         self.log.write_bytes(b"")
+        self.starts += 1
         self.process = self.desktop.spawn(
             [
                 os.environ[launcher],
-                f"--config:client.label={LABEL}",
+                f"--config:client.label={self.label}",
                 "--config:client.remote_control=true",
             ],
             self.log.name,
@@ -239,7 +246,7 @@ class App:
         """The app as the server sees it, while it's connected."""
         for client in self.desktop.rex_json("client", "ls")["clients"]:
             info = client["info"]
-            if info.get("label") == LABEL and client["connection_state"] == "connected":
+            if info.get("label") == self.label and client["connection_state"] == "connected":
                 return info
         return None
 
@@ -256,7 +263,7 @@ class App:
 
     def do(self, action: str, **args: object) -> str:
         pairs = [f"{k}={v}" for k, v in args.items()]
-        return self.desktop.rex("-C", LABEL, "do", action, *pairs)
+        return self.desktop.rex("-C", self.label, "do", action, *pairs)
 
     def elements(self) -> list[Element]:
         tree = json.loads(self.do("client.debug.ui_tree"))
@@ -311,7 +318,7 @@ class Session:
 
     def _select(self) -> bool:
         select = ("do", "session.select", f"session_id={self.id}")
-        argv = ("rex", "--autostart=false", "-C", LABEL, *select)
+        argv = ("rex", "--autostart=false", "-C", self.app.label, *select)
         return self.desktop.run(*argv, check=False).returncode == 0
 
     def _ids(self) -> set[str]:

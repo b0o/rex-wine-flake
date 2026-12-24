@@ -31,6 +31,7 @@
   rex-normaliz-proxy,
   rex-unix-exec,
   rex-vulkan-check,
+  rex-wayland-scale,
   mesa,
   # This flake, for the commands printed when there are no GPU drivers.
   pinnedFlake ? "github:b0o/rex-wine-flake",
@@ -76,6 +77,11 @@
   # system has none that programs from Nix can use, as on distros other than
   # NixOS. Off, as they're large and the system normally provides drivers.
   bundledMesa ? false,
+  # How much larger to draw the app: a number, such as 1.5, or "auto" for the
+  # highest scale of the monitors (with the Wayland driver; 1 with X11). It's
+  # Wine's DPI, which is the same for every monitor. REX_WINE_SCALE overrides
+  # it for one start.
+  scale ? "auto",
   # Use the normaliz.dll proxy that hides the maximized state from the app.
   # REX_WINE_HIDE_MAXIMIZED=1 or 0 overrides it for one start.
   hideMaximized ? true,
@@ -97,6 +103,7 @@
 }:
 assert lib.elem driver ["auto" "x11" "wayland"];
 assert lib.elem renderer ["dxvk" "wined3d"];
+assert lib.assertMsg (scale == "auto" || ((lib.isInt scale || lib.isFloat scale) && scale >= 1 && scale <= 5)) "rex-wine: scale must be \"auto\" or a number from 1 to 5";
 assert lib.assertMsg (dataDir == null || lib.hasPrefix "/" dataDir) "rex-wine: dataDir must be an absolute path";
 assert lib.assertMsg (appDir == null || lib.hasPrefix "/" appDir) "rex-wine: appDir must be an absolute path";
 assert lib.assertMsg (lib.all lib.strings.isValidPosixName (lib.attrNames environment))
@@ -453,6 +460,40 @@ let
       # unused; otherwise it could stop the bridge of a Rex that's starting.
       exec {lock}>"$data/launch.lock"
       flock "$lock"
+
+      # The scale, as Wine's DPI (96 is 100%). Wine's Wayland driver doesn't
+      # enlarge windows on scaled monitors, so the app would look too small.
+      # Wine reads it when it starts, so this leaves a running Rex alone.
+      scale=''${REX_WINE_SCALE:-${toString scale}}
+      logpixels=$(awk '
+        /^\[/ { desktop = index($0, "[Control Panel\\\\Desktop]") == 1 }
+        desktop && sub(/^"LogPixels"=dword:/, "") { print }
+      ' "$WINEPREFIX/user.reg")
+      dpi=$((16#''${logpixels:-60}))
+      if [ "$scale" = auto ]; then
+        if [ "$dpi" != 96 ] && [ "$(cat "$data/dpi" 2>/dev/null)" != "$dpi" ]; then
+          # Set by hand, such as in winecfg: keep it.
+          scale=
+        elif [ "$driver" = wayland ]; then
+          scale=$(${lib.getExe rex-wayland-scale}) || scale=
+        else
+          scale=1
+        fi
+      elif ! [[ $scale =~ ^[1-5](\.[0-9]+)?$ ]]; then
+        echo "rex-wine: REX_WINE_SCALE must be auto or a number from 1 to 5" >&2
+        exit 1
+      fi
+      if [ -n "$scale" ] && [ -z "$(prefix_pids 'rexapp\.exe')" ]; then
+        new=$(awk -v scale="$scale" 'BEGIN { dpi = int(scale * 96 + 0.5); print dpi < 96 ? 96 : dpi }')
+        if [ "$new" != "$dpi" ]; then
+          wine reg add 'HKCU\Control Panel\Desktop' /v LogPixels /t REG_DWORD /d "$new" /f >/dev/null 2>&1
+          # The Wine that just started still has the old one.
+          wineserver -k || true
+          wineserver -w
+          echo "$new" >"$data/dpi"
+        fi
+      fi
+
       ready=$data/bridge.ready
       rm -f "$ready"
       setsid wine ${rex-bridge}/bin/rex-bridge.exe --socket "$socket" --ready "Z:''${ready//\//\\}" \

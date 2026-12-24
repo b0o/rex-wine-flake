@@ -163,6 +163,27 @@ def test_resize(session: Session) -> None:
     wait_for("the app to grow back", lambda: width() == WIDTH)
 
 
+def test_scale(app: App) -> None:
+    """Follows the monitor's scale"""
+
+    def tab_height(scale: float) -> int:
+        if app.running():
+            assert app.close() == 0
+        app.desktop.sway(f"output HEADLESS-1 scale {scale}")
+        app.start()
+        Session(app)
+        return wait_for("a tab", app.tabs)[0].height
+
+    try:
+        normal = tab_height(1)
+        for scale in (1.5, 2):
+            assert tab_height(scale) == pytest.approx(normal * scale, abs=1.5)
+    finally:
+        app.desktop.sway("output HEADLESS-1 scale 1")
+    # And back.
+    assert tab_height(1) == normal
+
+
 def test_flood(session: Session) -> None:
     """Survives 200,000 lines of output"""
     session.submit(session.first, "clear; seq 200000; echo flood do''ne")

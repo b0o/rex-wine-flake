@@ -254,6 +254,7 @@ Under `programs.rex-wine`:
 | `socket` | `null` | Rex server socket. Defaults to `$XDG_RUNTIME_DIR/rex/server.sock`. |
 | `renderer` | `"dxvk"` | `"dxvk"` (Vulkan) or `"wined3d"` (OpenGL, much slower). |
 | `hideMaximized` | `true` | Hide the maximized state from the app, so it fits its window rather than the whole monitor. |
+| `scale` | `"auto"` | How much larger to draw the app, from 1 to 5, e.g. `1.5`. `"auto"` uses your Wayland monitor's scale. See [Display scaling](#display-scaling). |
 | `bundledFonts` | `true` | Provide the app's default fonts (Cascadia Mono, and Inter Variable for Segoe UI). Without them, the app shows no text unless `config.ini` names installed fonts. |
 | `wineDebug` | `"-all"` | Default `WINEDEBUG`. |
 | `disabledWineDrivers` | Bluetooth, USB, HID | Wine drivers not to load. They copy devices into Wine's registry, which the app doesn't need; Bluetooth's made it grow until the app froze. `[]` loads them all. |
@@ -288,6 +289,7 @@ These environment variables override one start:
 | `REX_WINE_SOCKET` | path to the server socket |
 | `REX_WINE_RENDERER` | `dxvk`, `wined3d` |
 | `REX_WINE_HIDE_MAXIMIZED` | `1` to hide the maximized state, `0` to show it |
+| `REX_WINE_SCALE` | `auto`, or a number from 1 to 5 |
 
 ### ssh
 
@@ -316,6 +318,20 @@ Match exec "test -n \"$WINEPREFIX\""
   ControlMaster no
   ControlPath none
 ```
+
+### Display scaling
+
+rex-wine draws Rex at your monitor's scale, by setting Wine's DPI to match
+when Rex starts. If you had made up for a scaled monitor with a larger font or
+`ui_scale_factor`, set those back.
+
+- Wine has one DPI for all monitors. If yours have different scales, Rex uses
+  the highest one, and looks too large on the others; set `scale` to choose
+  another.
+- After changing a monitor's scale, close every Rex window and start again.
+- If you set the DPI yourself, such as with `rex-wine --wine winecfg`, `"auto"`
+  keeps it.
+- With the X11 driver, `"auto"` is 1.
 
 ### Performance
 
@@ -379,7 +395,7 @@ part in detail, along with measurements and testing notes.
 | System | Desktop | GPU | Notes |
 | --- | --- | --- | --- |
 | NixOS | niri | NVIDIA | The maintainer's setup |
-| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed [GPU drivers](#other-distros) and a Wine setting for the scale |
+| Fedora 45 | KDE (Wayland), 200% scale | AMD, integrated | Needed [GPU drivers](#other-distros) and, before [`scale`](#display-scaling), a Wine setting |
 
 Does it work on yours? [Open an issue](https://github.com/b0o/rex-wine-flake/issues/new)
 with your system, desktop and GPU, and anything you had to change.
@@ -387,8 +403,9 @@ with your system, desktop and GPU, and anything you had to change.
 ## Limitations
 
 - Developed and tested only with niri, an NVIDIA GPU and a US keyboard
-  layout. Other setups rely on [reports](#reported-working); fractional
-  scaling, the X11 driver and AltGr layouts are untested.
+  layout. Other setups rely on [reports](#reported-working); the
+  X11 driver and AltGr layouts are untested, and scaled monitors only have
+  automated tests.
 - The app can't use partial rendering under Wine; it redraws full frames
   ([Performance](#performance)).
 - `ssh://` hosts start the remote account's login shell.
@@ -417,6 +434,7 @@ with your system, desktop and GPU, and anything you had to change.
 | No text | Keep `bundledFonts` on, or set `font_family` and `ui_font_family` to installed fonts. |
 | Bold text shows as boxes | Use a `.ttf` or variable font; Wine can't draw bold faces from `.ttc` collections. |
 | Maximized window extends under a panel | Keep `hideMaximized` on. |
+| Everything is too large or too small | Set [`scale`](#display-scaling). |
 | Wrong monitor or size | Run `rex-wine --stop` and start again. |
 | No window appears (seen on the first start after an update) | Run `rex-wine --stop` and start again. |
 | `ssh://` host: *exit status 0* | Turn off ssh connection sharing ([ssh](#ssh)). |

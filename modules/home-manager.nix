@@ -240,6 +240,20 @@ in {
       '';
     };
 
+    scale = mkOption {
+      type = types.either (types.enum ["auto"]) (types.numbers.between 1 5);
+      default = "auto";
+      example = 1.5;
+      description = ''
+        How much larger to draw the app. "auto" uses the scale set in the
+        Wayland compositor, or 1 with the X11 driver. Wine has one scale for
+        every monitor, so with several it's the highest. It's Wine's DPI; one
+        you set yourself, such as in winecfg, wins over "auto". It applies
+        when Rex starts with no other Rex window open. REX_WINE_SCALE
+        overrides it for one start.
+      '';
+    };
+
     bundledFonts = mkOption {
       type = types.bool;
       default = true;
@@ -375,6 +389,7 @@ in {
         socket
         renderer
         hideMaximized
+        scale
         bundledFonts
         wineDebug
         disabledWineDrivers
