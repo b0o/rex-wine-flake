@@ -15,7 +15,8 @@ The rest of this repository is MIT-licensed (see `LICENSE` at the top).
   (`dlls/winewayland.drv/{waylanddrv.h,wayland_pointer.c}`). Based on Etaash
   Mathamsetty's patch in
   [Proton-GE](https://github.com/GloriousEggroll/proton-ge-custom).
+- `wine-dwrite-subpixel.patch`: even letter spacing (`dlls/dwrite`).
 
-Keep them to those two libraries (`win32u.so`, `winewayland.so`): the package
+Keep them to `win32u.so`, `winewayland.so` and `dwrite`: the package
 rebuilds only those, and a patch touching `include/`, the server protocol or
 `ntdll` would need a full Wine build.

@@ -49,8 +49,8 @@ useful too. [bench/](bench/README.md) measures your setup.
 - Use [conventional commits](https://www.conventionalcommits.org/), e.g.
   `fix(launcher): …` or `docs(readme): …`.
 
-- Don't rebuild all of Wine: the patches only touch `win32u.so` and
-  `winewayland.so`, and only those two are rebuilt
+- Don't rebuild all of Wine: the patches only touch `win32u.so`,
+  `winewayland.so` and `dwrite`, and only those are rebuilt
   ([write-up §13](docs/rex-windows-under-wine.md#13-patching-wine-without-rebuilding-all-of-it)).
 
 - Looking for a fix for Wine's Wayland driver? Proton-GE may

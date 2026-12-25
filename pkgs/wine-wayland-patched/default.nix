@@ -1,5 +1,5 @@
 # Wine Staging (WoW64) with fixes to its Wayland driver, rebuilding only
-# the two libraries they change.
+# the libraries they change.
 #
 # wine-wayland-monitors.patch fixes three things that broke maximized and
 # fullscreen windows with several monitors:
@@ -21,8 +21,8 @@
 # wine-wayland-touchpad.patch makes touchpads scroll: the Wayland driver only
 # knew a mouse wheel's steps, and ignored their smooth scrolling.
 #
-# The patches only change win32u.so and winewayland.so, so instead of
-# rebuilding all of Wine, build just those two from the same source and
+# The patches only change win32u.so, winewayland.so and dwrite, so instead of
+# rebuilding all of Wine, build just those from the same source and
 # settings, and put them in a copy of the binary-cached Wine. Wine finds its
 # libraries next to its own programs, so the copy (not symlinks) uses them.
 # A patch to anything other modules share (include/, the server protocol,
@@ -33,13 +33,17 @@
 {
   lib,
   runCommand,
+  pkgsCross,
+  inter,
   wineWow64Packages,
   wineBase ? wineWow64Packages.staging,
 }: let
   wineLibs = [
     "dlls/win32u/win32u.so"
     "dlls/winewayland.drv/winewayland.so"
+    "dlls/dwrite/dwrite.so"
   ];
+  wineDlls = ["x86_64-windows" "i386-windows"];
   patchedLibs = wineBase.overrideAttrs (old: {
     pname = "${old.pname}-patched-libs";
     patches =
@@ -48,21 +52,48 @@
         ./patches/wine-wayland-monitors.patch
         ./patches/wine-wayland-modifiers.patch
         ./patches/wine-wayland-touchpad.patch
+        ./patches/wine-dwrite-subpixel.patch
       ];
-    buildFlags = wineLibs;
+    buildFlags = wineLibs ++ map (arch: "dlls/dwrite/${arch}/dwrite.dll") wineDlls;
     installPhase = ''
       runHook preInstall
       install -Dm755 -t $out/lib/wine/x86_64-unix ${lib.escapeShellArgs wineLibs}
+      for arch in ${lib.escapeShellArgs wineDlls}; do
+        install -Dm755 -t $out/lib/wine/$arch dlls/dwrite/$arch/dwrite.dll
+      done
       runHook postInstall
     '';
     postInstall = "";
   });
+  subpixelTest = pkgsCross.mingw-msvcrt-x86_64.stdenv.mkDerivation {
+    name = "dwrite-subpixel-test";
+    src = ./subpixel-test.c;
+    dontUnpack = true;
+    buildPhase = "$CC -O2 -Wall -Werror -o subpixel-test.exe $src -ldwrite -lshell32";
+    installPhase = "install -Dm755 -t $out/bin subpixel-test.exe";
+  };
+  testSubpixel = wine:
+    runCommand "wine-dwrite-subpixel-check" {} ''
+      export HOME=$TMPDIR WINEPREFIX=$TMPDIR/prefix WINEDEBUG=-all
+      export WINEDLLOVERRIDES="mscoree=;mshtml=;winemenubuilder.exe=d"
+      ${wine}/bin/wine ${subpixelTest}/bin/subpixel-test.exe \
+        'Z:${inter}/share/fonts/truetype/InterVariable.ttf' | tee result
+      ${wine}/bin/wineserver -k || true
+      cp result $out
+    '';
+  patched =
+    runCommand wineBase.name {
+      inherit (wineBase) meta;
+      passthru =
+        wineBase.passthru
+        // {
+          inherit patchedLibs wineBase testSubpixel;
+          tests.subpixel = testSubpixel patched;
+        };
+    } ''
+      cp -r ${wineBase} $out
+      chmod -R u+w $out
+      cp -r ${patchedLibs}/lib/wine/. $out/lib/wine/
+    '';
 in
-  runCommand wineBase.name {
-    inherit (wineBase) meta;
-    passthru = wineBase.passthru // {inherit patchedLibs wineBase;};
-  } ''
-    cp -r ${wineBase} $out
-    chmod -R u+w $out
-    cp ${patchedLibs}/lib/wine/x86_64-unix/*.so $out/lib/wine/x86_64-unix/
-  ''
+  patched
