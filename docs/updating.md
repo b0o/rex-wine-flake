@@ -25,8 +25,7 @@ The history lets `fetch-app` recognise any known build by its hash, and find
 the feed address in it by its `feedTag`. Each update records every new build
 since the pinned one, not just the newest. `nix run .#update -- --backfill`
 records every build the feed still lists that the history lacks (the feed
-keeps about the last 15); merge such a pull request yourself, as `automerge`
-only accepts newer builds.
+keeps about the last 15).
 
 The update script also writes `.github/badges/rex-wine-app.json`, which the
 README's badge reads through shields.io (e.g. *0.1.1-preview.59 (Dec 18)*).
@@ -54,40 +53,19 @@ including ones from forks, only get one when a maintainer requests it.
 Copilot's approval
 counts toward the ruleset's one required approval only on pull requests that
 change nothing but `sources.json` and the badge (the file paths under
-Copilot → Code review in the repository's settings). Once Copilot has
-approved the head commit and the `check`, `app` and `gui` jobs have passed, the
-`automerge` workflow squash-merges it. It runs every 15 minutes, after each
-`ci` run and after reviews by people (Copilot's reviews don't start
-workflows), and it merges with its own token, so the ruleset still applies.
-Before merging,
-[`scripts/automerge.py`](../scripts/automerge.py) checks, from the GitHub API
-and never the pull request's checkout, that:
+Copilot → Code review in the repository's settings).
 
-- the pull request is from `update/rex-wine-app` in this repository, opened by
-  the repository's owner, against `main`, isn't a draft, and is up to date
-  with `main`;
-- it changes only `sources.json` and the badge; `sources.json` has the
-  expected keys and formats and the same channel; every build `main` records
-  is still there, unchanged; the new pinned build is newer, and any other new
-  builds in `history` come between it and the old one; the badge matches it
-  exactly;
-- its title names that build, and no review requests changes.
-
-If any of that fails, it leaves the pull request for you. Then review the
+Merge it yourself once Copilot has approved it and the `check`, `app` and `gui`
+jobs have passed. First review the
 [Windows changelog](https://www.superlogical.com/rex/changelog?platform=windows)
-entries since the previous build before merging.
+entries since the previous build.
 
 The ruleset only merges pull requests that are up to date with `main`, so CI
 has tested exactly what `main` becomes. If `main` moves on while an update
-pull request is open, `automerge` starts the `update` workflow, which rebuilds
-the pull request on top of `main` with `REX_WINE_PR_TOKEN` (pushes with the
-workflow's own token wouldn't start CI). That push dismisses Copilot's
-approval; the workflow requests Copilot's review again, and CI runs again.
-
-GitHub doesn't start workflows for pushes made with a workflow's own token, so
-after merging, `automerge` starts the `ci` workflow on `main` itself, for
-`main`'s status and the CI badge. That run doesn't push to the binary cache,
-which build updates don't need, since the patched Wine doesn't change.
+pull request is open, the next hourly `update` run rebuilds the pull request on
+top of `main` with `REX_WINE_PR_TOKEN` (pushes with the workflow's own token
+wouldn't start CI). That push dismisses Copilot's approval; the workflow
+requests Copilot's review again, and CI runs again.
 
 Only the `ci` workflow's check job uses the public `rex-wine` Cachix cache.
 It pulls from it, and on pushes to `main` with the `CACHIX_AUTH_TOKEN` secret

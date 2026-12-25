@@ -439,7 +439,7 @@ def sri(data: bytes) -> str:
 
 
 def badge(full_version: str, released: datetime.datetime) -> str:
-    """The badge file's contents. Keep in sync with scripts/automerge.py."""
+    """The badge file's contents."""
     month = MONTHS[released.month - 1]
     message = f"{full_version} ({month} {released.day})"
     value = {"schemaVersion": 1, "label": "Rex Windows client", "message": message, "color": "blue"}
