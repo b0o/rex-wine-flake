@@ -148,8 +148,8 @@ Wine's prefix is in `~/.local/share/rex-wine`.
 # flake.nix
 inputs.rex-wine = {
   url = "github:b0o/rex-wine-flake";
-  # Use your nixpkgs: Nix rebuilds the two patched Wine libraries against
-  # your Wine (about 80 seconds), and the binary cache doesn't help. Leave it
+  # Use your nixpkgs: Nix rebuilds the patched Wine libraries against
+  # your Wine (about 90 seconds), and the binary cache doesn't help. Leave it
   # out to use the binary cache.
   inputs.nixpkgs.follows = "nixpkgs";
   # If you have a flake-parts input.

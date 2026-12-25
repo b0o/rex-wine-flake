@@ -172,11 +172,11 @@ description.
 ## nixpkgs (Wine and DXVK)
 
 `nix flake update nixpkgs`, then `nix build .#wine-wayland-patched`. Only
-`win32u.so` and `winewayland.so` rebuild (about 80 seconds); everything else
-comes from the binary cache. If the patches no longer apply on top of Wine
-Staging, rebase them in `pkgs/wine-wayland-patched/patches/`, keeping them to
-those two libraries. Then smoke-test on Wayland, ideally with several
-monitors, as in [the write-up, §15](rex-windows-under-wine.md#15-testing-techniques-that-worked).
+`win32u.so`, `winewayland.so` and `dwrite` rebuild (about 90 seconds);
+everything else comes from the binary cache. If the patches no longer apply on
+top of Wine Staging, rebase them in `pkgs/wine-wayland-patched/patches/`,
+keeping them to those libraries. Then smoke-test on Wayland, ideally with
+several monitors, as in [the write-up, §15](rex-windows-under-wine.md#15-testing-techniques-that-worked).
 
 Wine's prefix is updated (`wineboot -u`) on the first start after Wine
 changes, so users see a short delay once.
