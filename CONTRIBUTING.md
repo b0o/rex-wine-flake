@@ -121,6 +121,6 @@ README's badge,
 [`.github/badges/rex-wine-app.json`](.github/badges/rex-wine-app.json). Copilot
 reviews these following
 [`.github/instructions/rex-wine-app-update.instructions.md`](.github/instructions/rex-wine-app-update.instructions.md),
-and the `automerge` workflow merges them once Copilot has approved and CI has
-passed ([docs/updating.md](docs/updating.md#automatically)). To pin a build by
-hand, see [docs/updating.md](docs/updating.md).
+and a maintainer merges them
+([docs/updating.md](docs/updating.md#automatically)). To pin a build by hand,
+see [docs/updating.md](docs/updating.md).

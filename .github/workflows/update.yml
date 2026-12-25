@@ -6,8 +6,7 @@ name: update
 # Optional: REX_WINE_PR_TOKEN, a token that may open pull requests; GitHub
 # doesn't run the ci workflow on pull requests opened with the default token,
 # so this job builds the update itself before opening one. It also requests
-# Copilot's review with this token. automerge.yml merges the pull request once
-# Copilot has approved it and CI has passed.
+# Copilot's review with this token. Merging the pull request is up to you.
 #
 # Actions are pinned by commit; the comment names the release.
 

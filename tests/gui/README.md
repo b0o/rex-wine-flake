@@ -2,9 +2,10 @@
 
 These run the real Rex for Windows under rex-wine, in a headless
 [sway](https://swaywm.org) with a private Rex server, and use it as a person
-would: with a mouse and a keyboard. CI's `gui` job runs them on every push and
-pull request, so each new build the `update` workflow pins is tested before
-it's merged.
+would: with a mouse and a keyboard. CI's `gui` job runs them on pushes to
+`main` and pull requests, unless they only change files that can't affect the
+app, such as docs (the `changes` job in `ci.yml`). So each new build the
+`update` workflow pins is tested before it's merged.
 
 ```sh
 nix run .#gui-test                              # all of them

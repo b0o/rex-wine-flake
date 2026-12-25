@@ -10,7 +10,59 @@ on:
 permissions: {}
 
 jobs:
+  # What the changed files need. check, app and gui are required checks, so
+  # this decides inside the workflow: with a `paths` filter on the workflow,
+  # they'd never report, and the pull request couldn't be merged. Files not
+  # listed here need everything, and so does a failure of this job: the others
+  # only skip on "false".
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      # The whole flake check, not just the linters.
+      flake: ${{ steps.changes.outputs.flake }}
+      # The app's build and GUI tests.
+      app: ${{ steps.changes.outputs.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case $EVENT in
+          # The checkout is the pull request merged into its base.
+          pull_request) base=HEAD^1 ;;
+          push) base=$BEFORE ;;
+          *) base= ;;
+          esac
+          flake=false app=false
+          if [ -n "$base" ] && files=$(git diff --name-only --no-renames "$base" HEAD) && [ -n "$files" ]; then
+            while IFS= read -r file; do
+              case $file in
+              # Only linted.
+              *.md | LICENSE | .editorconfig | .gitignore | .rumdl.toml | \
+                .github/ISSUE_TEMPLATE/* | .github/rulesets/* | \
+                .github/workflows/update.yml | bench/results/*) ;;
+              # Not part of the app or its tests.
+              bench/* | dev/* | modules/*) flake=true ;;
+              *) flake=true app=true ;;
+              esac
+            done <<<"$files"
+          else
+            echo "Can't tell what changed; running everything."
+            flake=true app=true
+          fi
+          printf '%s\n' "flake=$flake" "app=$app" | tee -a "$GITHUB_OUTPUT"
+
   check:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -30,10 +82,16 @@ jobs:
           skipPush: true
       # Builds everything but the app itself (the launcher with a stand-in app),
       # and checks the Home Manager module.
-      - run: nix flake check -L
+      - if: needs.changes.outputs.flake != 'false'
+        run: nix flake check -L
+      - if: needs.changes.outputs.flake == 'false'
+        name: Run only the linters
+        run: nix build -L --no-link .#checks.x86_64-linux.pre-commit
       # The patched Wine takes minutes to build; share it (it's LGPL, unlike
       # the app). Its closure is Wine and nixpkgs only.
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          needs.changes.outputs.flake != 'false'
         name: Push the patched Wine to the binary cache
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -48,8 +106,11 @@ jobs:
   # The real app is private: this needs the feed's address and the update key,
   # which pull requests from forks don't get. Only the steps that use them see
   # them. Nothing here is uploaded to a cache or as an artifact; Rex for
-  # Windows must not be redistributed.
+  # Windows must not be redistributed. The search for the feed's host runs
+  # whatever changed; the build only if the app could be affected.
   app:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -81,19 +142,21 @@ jobs:
             echo "::error::The repository's history contains the private feed host."
             exit 1
           fi
-      - if: steps.secrets.outputs.available
+      - if: steps.secrets.outputs.available && needs.changes.outputs.app != 'false'
         uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
-      - if: steps.secrets.outputs.available
+      - if: steps.secrets.outputs.available && needs.changes.outputs.app != 'false'
         env:
           REX_WINE_FEED_URL: ${{ secrets.REX_WINE_FEED_URL }}
           REX_WINE_UPDATE_KEY: ${{ secrets.REX_WINE_UPDATE_KEY }}
         run: nix run .#update -- --fetch
-      - if: steps.secrets.outputs.available
+      - if: steps.secrets.outputs.available && needs.changes.outputs.app != 'false'
         run: nix build -L --no-link .#rex-wine
 
   # Runs the real app in a headless compositor and tests its GUI
   # (tests/gui/README.md). Like the app job, it needs the feed's secrets.
   gui:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
