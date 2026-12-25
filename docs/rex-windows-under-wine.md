@@ -47,7 +47,7 @@ The working setup has these parts:
 | Part | Kind | Why it exists |
 | --- | --- | --- |
 | `rexapp.exe` | Superlogical's signed binary | The client itself, unmodified. |
-| Wine (Staging, WoW64) | nixpkgs, two libraries patched | Runs the app. Patched for multi-monitor and keyboard bugs in the Wayland driver ([§7](#7-display-x11-vs-wayland-monitors-and-maximizing), [§8](#8-keyboard-input-under-wines-wayland-driver)). |
+| Wine (Staging, WoW64) | nixpkgs, three libraries patched | Runs the app. Patched for multi-monitor and keyboard bugs in the Wayland driver ([§7](#7-display-x11-vs-wayland-monitors-and-maximizing), [§8](#8-keyboard-input-under-wines-wayland-driver)), and for uneven letter spacing in DirectWrite. |
 | DXVK | nixpkgs | Direct3D 11 on Vulkan; much faster than Wine's own D3D ([§9](#9-rendering-and-performance)). |
 | `rex-bridge.exe` | small mingw C program | Serves the named pipe the app looks for its local server on and relays it to the Linux server's Unix socket ([§4](#4-connecting-the-app-to-a-linux-rex-server)). |
 | `normaliz.dll` proxy | small mingw C DLL | Hides the "maximized" state from the app so compositor-maximized windows lay out correctly ([§7.4](#74-maximized-windows-the-work-area-problem-and-the-normalizdll-proxy)). |
@@ -693,23 +693,26 @@ computer … no ssh on PATH or at C:\windows\System32\OpenSSH\ssh.exe"*.
 ## 13. Patching Wine without rebuilding all of it
 
 A full Wine build is slow. Our patches only touch two **Unix-side** libraries,
-`win32u.so` and `winewayland.so`, so:
+`win32u.so` and `winewayland.so`, and `dwrite`, which has a Unix side
+(`dwrite.so`) and a Windows side (`dwrite.dll`, 64-bit and 32-bit), so:
 
 1. Build Wine with the extra patches but only those targets
-   (`make dlls/win32u/win32u.so dlls/winewayland.drv/winewayland.so`; in Nix:
-   `overrideAttrs` with `buildFlags` set to those paths and an `installPhase`
-   that installs just them). Configure and the build tools still run, but not
-   the thousands of other modules. **~80 seconds.**
-2. Copy the unpatched, **binary-cached** Wine (≈207 MB) and replace the two
-   files in `lib/wine/x86_64-unix/`.
+   (`make dlls/win32u/win32u.so dlls/winewayland.drv/winewayland.so
+   dlls/dwrite/dwrite.so dlls/dwrite/x86_64-windows/dwrite.dll
+   dlls/dwrite/i386-windows/dwrite.dll`; in Nix: `overrideAttrs` with
+   `buildFlags` set to those paths and an `installPhase` that installs just
+   them). Configure and the build tools still run, but not the thousands of
+   other modules. **~90 seconds.**
+2. Copy the unpatched, **binary-cached** Wine (≈207 MB) and replace those files
+   in `lib/wine/x86_64-unix/`, `x86_64-windows/` and `i386-windows/`.
 
 Facts that make this safe and some limits:
 
 - Use **exactly the same source, Staging patches and configure flags** as the
-  cached Wine (overriding the same derivation does this). The resulting
-  libraries' `.text`, `.rodata` and `.data` sections were **byte-identical** to
-  those from a full patched build, with identical exported symbols; only
-  non-code sections such as debug info differed.
+  cached Wine (overriding the same derivation does this). The `.text`,
+  `.rodata` and `.data` sections of `win32u.so` and `winewayland.so` were
+  **byte-identical** to those from a full patched build, with identical
+  exported symbols; only non-code sections such as debug info differed.
 - It must be a **copy, not symlinks or `WINEDLLPATH`**: Wine finds its libraries
   relative to its own binaries (`dll_dir` first, then `WINEDLLPATH`), and
   nixpkgs' `bin/wine` is a plain binary, not a wrapper with hard-coded paths.
@@ -717,12 +720,12 @@ Facts that make this safe and some limits:
   `wayland_keyboard.c` by ~340 lines.
 - **When it doesn't work:** patches to anything other modules share
   (`include/`, the wineserver protocol, `ntdll`) need a full rebuild, or Wine
-  will be internally inconsistent. Patches to Windows-side (PE) DLLs could
-  likely be swapped the same way (`lib/wine/x86_64-windows/…`), but that wasn't
-  tried. Rule of thumb: if every file the patch touches is in one or two
-  `dlls/<name>/` directories and none is under `include/`, the partial build is
-  viable.
-- On Wine updates only the two libraries rebuild; the rest is substituted.
+  will be internally inconsistent. Windows-side (PE) DLLs can be swapped the
+  same way; replace a library's two sides together, as `dwrite`'s share private
+  structures (`unixlib.h`). Rule of thumb: if every file the patch touches is
+  in a few `dlls/<name>/` directories and none is under `include/`, the partial
+  build is viable.
+- On Wine updates only the patched libraries rebuild; the rest is substituted.
 - Pass through the base package's `meta` and `passthru`, and keep its `name`.
 
 ## 14. Wine prefix and process lifecycle
@@ -826,7 +829,7 @@ Facts that make this safe and some limits:
 | Part | Where | Notes |
 | --- | --- | --- |
 | The app | `pkgs/rex-wine-app` | Pinned by hash in `sources.json`; must already be in the Nix store (`rex-wine-fetch-app`), see [§3](#3-getting-and-pinning-the-app). |
-| Patched Wine | `pkgs/wine-wayland-patched` | Two-library rebuild, [§13](#13-patching-wine-without-rebuilding-all-of-it). Exposed on its own. |
+| Patched Wine | `pkgs/wine-wayland-patched` | Rebuilds only the patched libraries, [§13](#13-patching-wine-without-rebuilding-all-of-it). Exposed on its own. |
 | Bridge | `pkgs/rex-bridge` | [§4](#4-connecting-the-app-to-a-linux-rex-server) |
 | `normaliz.dll` proxy | `pkgs/rex-normaliz-proxy` | [§7.4](#74-maximized-windows-the-work-area-problem-and-the-normalizdll-proxy) |
 | `unix-exec` | `pkgs/rex-unix-exec` | [§12](#12-remote-hosts-over-ssh) |
